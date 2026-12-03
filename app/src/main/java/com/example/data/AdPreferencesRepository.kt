@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 private val Context.adMasterDataStore: DataStore<Preferences> by
   preferencesDataStore(name = "admaster_preferences")
 
-private const val CURRENT_SCHEMA_VERSION = 2
+private const val CURRENT_SCHEMA_VERSION = 3
 
 data class SavedDashboardSettings(
   val intervalSeconds: Int,
@@ -67,10 +67,11 @@ class AdPreferencesRepository(private val context: Context) {
         (1..8).associateWith { id ->
           val fallback = defaults.getValue(id)
           if (needsMigration && (id == 5 || id == 6)) {
+            val existingAdId = prefs[Keys.slotAdId(id)].orEmpty()
             SavedSlotOverride(
               network = fallback.network,
               dimensionsLabel = fallback.dimensionsLabel,
-              adId = "",
+              adId = existingAdId.ifBlank { fallback.adId },
               tagOrUrl = "",
               useDiagnosticContainer = fallback.useDiagnosticContainer,
             )
