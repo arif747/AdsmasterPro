@@ -1,0 +1,6 @@
+{
+  "name": "AdMaster Pro",
+  "description": "8-Slot Multi-Network Advertising Platform with configurable auto-refresh intervals, per-network reload controls, and live WebView ad tag slots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">AdMaster Pro</string>
+    <string name="app_subtitle">8-Slot Multi-Network Advertising Platform</string>
+    <string name="panel_control_title">Panel Kontrol</string>
+    <string name="interval_auto_refresh">Interval Auto Refresh</string>
+    <string name="unit_seconds">detik</string>
+    <string name="quick_preset">Preset Cepat</string>
+    <string name="auto_refresh_label">Auto Refresh</string>
+    <string name="save_settings">Simpan Pengaturan</string>
+    <string name="reload_gizokraijaw">Reload Gizokraijaw</string>
+    <string name="reload_adsense">Reload AdSense</string>
+    <string name="reload_highperf">Reload HighPerf</string>
+    <string name="force_refresh_all">Force Refresh All</string>
+    <string name="progress_auto_refresh">Progress Auto Refresh</string>
+    <string name="failed_to_load">Failed to Load</string>
+    <string name="click_reload">Click Reload</string>
+    <string name="status_running">Running</string>
+    <string name="status_paused">Paused</string>
+    <string name="configure_slot">Konfigurasi Slot</string>
+    <string name="manage_ad_ids">Isi ID Iklan</string>
+    <string name="manual_ad_id_menu_title">Menu ID Iklan Manual</string>
+    <string name="manual_ad_id_menu_subtitle">Masukkan ID Publisher, Zone ID, atau Slot ID untuk setiap jaringan iklan.</string>
+    <string name="save_all_ad_ids">Simpan Semua ID</string>
+</resources>
