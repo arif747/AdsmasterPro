@@ -228,6 +228,11 @@ fun ControlPanelCard(
           testTag = "reload_adsense_button",
         )
         SlateActionButton(
+          label = stringResource(R.string.reload_admob),
+          onClick = { onReloadNetwork(AdNetwork.ADMOB) },
+          testTag = "reload_admob_button",
+        )
+        SlateActionButton(
           label = stringResource(R.string.reload_highperf),
           onClick = { onReloadNetwork(AdNetwork.HIGHPERF) },
           testTag = "reload_highperf_button",

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdsClick
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
@@ -36,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,9 @@ import com.example.R
 import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
 import com.example.model.SlotLoadState
+import com.example.ui.theme.AdMobBadge
+import com.example.ui.theme.AdMobBorder
+import com.example.ui.theme.AdMobHeader
 import com.example.ui.theme.AdSenseBadge
 import com.example.ui.theme.AdSenseBorder
 import com.example.ui.theme.AdSenseHeader
@@ -74,6 +80,11 @@ import com.example.ui.theme.SlotBodySurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
 
 @Composable
 fun AdSlotCard(
@@ -92,6 +103,8 @@ fun AdSlotCard(
         SlotVisualStyle(GizokraijawHeader, GizokraijawBorder, GizokraijawBadge, Icons.Filled.Campaign)
       AdNetwork.ADSENSE ->
         SlotVisualStyle(AdSenseHeader, AdSenseBorder, AdSenseBadge, Icons.Filled.Search)
+      AdNetwork.ADMOB ->
+        SlotVisualStyle(AdMobHeader, AdMobBorder, AdMobBadge, Icons.Filled.AdsClick)
       AdNetwork.HIGHPERF ->
         SlotVisualStyle(HighPerfHeader, HighPerfBorder, HighPerfBadge, Icons.Filled.Bolt)
     }
@@ -103,7 +116,7 @@ fun AdSlotCard(
     border = BorderStroke(1.dp, borderColor),
   ) {
     Column(modifier = Modifier.fillMaxSize()) {
-      // Slot Header (tap header to configure tag/URL/network)
+      // Slot Header (tap header to configure tag/URL/ID/network)
       Row(
         modifier =
           Modifier.fillMaxWidth()
@@ -127,6 +140,7 @@ fun AdSlotCard(
               when (slot.network) {
                 AdNetwork.GIZOKRAIJAW -> GizokraijawBadge
                 AdNetwork.ADSENSE -> SkyBlue
+                AdNetwork.ADMOB -> MintGreen
                 AdNetwork.HIGHPERF -> AmberTimer
               },
             modifier = Modifier.size(14.dp),
@@ -157,14 +171,26 @@ fun AdSlotCard(
         }
       }
 
-      // Slot Body (Real WebView + Status Overlays)
+      // Slot Body (Native AdMob AdView OR WebView + Status Overlays)
       Box(
         modifier =
           Modifier.fillMaxSize()
             .background(SlotBodySurface)
             .clickable { onReloadSlot(slot.id) },
       ) {
-        if (slot.adId.isNotBlank() || slot.tagOrUrl.isNotBlank() || slot.useDiagnosticContainer) {
+        if (slot.network == AdNetwork.ADMOB) {
+          if (slot.adId.isNotBlank()) {
+            AdMobSlotView(
+              slot = slot,
+              onLoadStarted = onLoadStarted,
+              onLoadFinished = onLoadFinished,
+              onLoadFailed = onLoadFailed,
+              modifier = Modifier.fillMaxSize().padding(top = 26.dp, bottom = 24.dp),
+            )
+          }
+        } else if (
+          slot.adId.isNotBlank() || slot.tagOrUrl.isNotBlank() || slot.useDiagnosticContainer
+        ) {
           AdSlotWebView(
             slot = slot,
             adSensePublisherId = adSensePublisherId,
@@ -195,7 +221,7 @@ fun AdSlotCard(
           }
         }
 
-        // Dimensions pill (top-right, e.g., 300x250)
+        // Dimensions pill (top-right, e.g., 300x250 or Adaptive)
         slot.dimensionsLabel?.let { dim ->
           Surface(
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
@@ -256,7 +282,11 @@ fun AdSlotCard(
             }
           }
           is SlotLoadState.Loaded -> {
-            if (slot.useDiagnosticContainer || slot.network == AdNetwork.HIGHPERF) {
+            if (
+              slot.useDiagnosticContainer ||
+                slot.network == AdNetwork.HIGHPERF ||
+                slot.network == AdNetwork.ADMOB
+            ) {
               Row(
                 modifier =
                   Modifier.align(Alignment.BottomCenter)
@@ -286,17 +316,72 @@ fun AdSlotCard(
             }
           }
           is SlotLoadState.Idle -> {
-            // Clean dark container matching AdSense slots in screenshot, subtle hint at bottom
+            val hintText =
+              if (slot.network == AdNetwork.ADMOB) {
+                "Tap header / Isi ID Iklan\nuntuk Unit ID AdMob"
+              } else {
+                "Tap header to set tag"
+              }
             Text(
-              text = "Tap header to set tag",
+              text = hintText,
               style = MaterialTheme.typography.bodySmall,
               fontSize = 10.sp,
-              color = TextMuted.copy(alpha = 0.55f),
-              modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+              color = TextMuted.copy(alpha = 0.65f),
+              textAlign = TextAlign.Center,
+              modifier = Modifier.align(Alignment.Center).padding(horizontal = 10.dp),
             )
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun AdMobSlotView(
+  slot: AdSlotConfig,
+  onLoadStarted: (Int) -> Unit,
+  onLoadFinished: (Int) -> Unit,
+  onLoadFailed: (Int, String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val currentSlotId by rememberUpdatedState(slot.id)
+  val currentOnStarted by rememberUpdatedState(onLoadStarted)
+  val currentOnFinished by rememberUpdatedState(onLoadFinished)
+  val currentOnFailed by rememberUpdatedState(onLoadFailed)
+
+  BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+    val availableWidthDp = maxWidth.value.toInt().coerceAtLeast(120)
+    val unitId = slot.adId.trim()
+
+    key(unitId, availableWidthDp) {
+      AndroidView(
+        modifier = Modifier.fillMaxWidth(),
+        factory = { context ->
+          AdView(context).apply {
+            setAdSize(AdSize.getInlineAdaptiveBannerAdSize(availableWidthDp, 140))
+            adUnitId = unitId
+            adListener =
+              object : AdListener() {
+                override fun onAdLoaded() {
+                  currentOnFinished(currentSlotId)
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                  currentOnFailed(currentSlotId, "AdMob Error ${error.code}")
+                }
+              }
+          }
+        },
+        update = { adView ->
+          if (adView.tag != slot.reloadTrigger) {
+            adView.tag = slot.reloadTrigger
+            currentOnStarted(currentSlotId)
+            adView.loadAd(AdRequest.Builder().build())
+          }
+        },
+        onRelease = { adView -> adView.destroy() },
+      )
     }
   }
 }
@@ -523,5 +608,6 @@ private fun buildTagFromAdId(
       </div>
       """.trimIndent()
     }
+    AdNetwork.ADMOB -> ""
   }
 }

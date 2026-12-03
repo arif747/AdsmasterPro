@@ -3,6 +3,7 @@ package com.example.model
 enum class AdNetwork(val badgeLabel: String, val displayName: String) {
   GIZOKRAIJAW("GIZOKRAIJAW", "Gizokraijaw"),
   ADSENSE("ADSENSE", "AdSense"),
+  ADMOB("ADMOB", "AdMob"),
   HIGHPERF("HIGHPERF", "HighPerf"),
 }
 
@@ -61,17 +62,17 @@ fun defaultAdSlots(): List<AdSlotConfig> =
     AdSlotConfig(id = 4, network = AdNetwork.ADSENSE, loadState = SlotLoadState.Idle),
     AdSlotConfig(
       id = 5,
-      network = AdNetwork.HIGHPERF,
-      dimensionsLabel = "300x250",
-      useDiagnosticContainer = true,
-      loadState = SlotLoadState.Loading,
+      network = AdNetwork.ADMOB,
+      dimensionsLabel = "Adaptive",
+      useDiagnosticContainer = false,
+      loadState = SlotLoadState.Idle,
     ),
     AdSlotConfig(
       id = 6,
-      network = AdNetwork.HIGHPERF,
-      dimensionsLabel = "300x250",
-      useDiagnosticContainer = true,
-      loadState = SlotLoadState.Loading,
+      network = AdNetwork.ADMOB,
+      dimensionsLabel = "Adaptive",
+      useDiagnosticContainer = false,
+      loadState = SlotLoadState.Idle,
     ),
     AdSlotConfig(
       id = 7,

@@ -63,6 +63,15 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
           slots = updatedSlots,
         )
       }
+      if (saved.needsSchemaMigration) {
+        val current = _uiState.value
+        repository.saveSettings(
+          intervalSeconds = current.activeIntervalSeconds,
+          autoRefreshEnabled = current.autoRefreshEnabled,
+          adSensePublisherId = current.adSensePublisherId,
+          slots = current.slots,
+        )
+      }
       if (_uiState.value.autoRefreshEnabled) {
         startAutoRefreshTimer()
       }
@@ -76,6 +85,8 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
     network: AdNetwork,
   ): SlotLoadState {
     return when {
+      network == AdNetwork.ADMOB ->
+        if (adId.isNotBlank()) SlotLoadState.Loading else SlotLoadState.Idle
       adId.isNotBlank() || tagOrUrl.isNotBlank() || useDiagnostic -> SlotLoadState.Loading
       network == AdNetwork.GIZOKRAIJAW -> SlotLoadState.Failed("Failed to Load")
       else -> SlotLoadState.Idle
@@ -202,7 +213,11 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
 
   private fun reloadedSlot(slot: AdSlotConfig): AdSlotConfig {
     val hasSource =
-      slot.adId.isNotBlank() || slot.tagOrUrl.isNotBlank() || slot.useDiagnosticContainer
+      if (slot.network == AdNetwork.ADMOB) {
+        slot.adId.isNotBlank()
+      } else {
+        slot.adId.isNotBlank() || slot.tagOrUrl.isNotBlank() || slot.useDiagnosticContainer
+      }
     val nextState =
       when {
         hasSource -> SlotLoadState.Loading
@@ -232,6 +247,7 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
                 when (slot.network) {
                   AdNetwork.HIGHPERF ->
                     "HighPerf ${slot.dimensionsLabel ?: "300x250"} Loaded"
+                  AdNetwork.ADMOB -> "AdMob Loaded"
                   AdNetwork.ADSENSE ->
                     if (slot.adId.isNotBlank()) "AdSense (${slot.adId}) Loaded" else "AdSense Loaded"
                   AdNetwork.GIZOKRAIJAW ->

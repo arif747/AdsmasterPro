@@ -42,6 +42,10 @@ val HighPerfBadge = Color(0xFFA020C0)
 val HighPerfHeader = Color(0xFF321E48)
 val HighPerfBorder = Color(0xFF5D2D82)
 
+val AdMobBadge = Color(0xFF0F9D58)
+val AdMobHeader = Color(0xFF17332A)
+val AdMobBorder = Color(0xFF236B50)
+
 // Action Button Gradients
 val SaveGradientStart = Color(0xFF00E676)
 val SaveGradientEnd = Color(0xFF0099FF)

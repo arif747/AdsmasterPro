@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
+import com.example.ui.theme.AdMobBadge
 import com.example.ui.theme.AdSenseBadge
 import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.EmeraldGreen
@@ -56,10 +59,13 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.PanelBorder
 import com.example.ui.theme.PanelSurface
 import com.example.ui.theme.PillButtonBorder
+import com.example.ui.theme.PillButtonSurface
 import com.example.ui.theme.SubPanelSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+
+private const val ADMOB_TEST_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,12 +174,14 @@ fun AdIdMenuSheet(
           when (slot.network) {
             AdNetwork.GIZOKRAIJAW -> GizokraijawBadge
             AdNetwork.ADSENSE -> AdSenseBadge
+            AdNetwork.ADMOB -> AdMobBadge
             AdNetwork.HIGHPERF -> HighPerfBadge
           }
         val placeholderText =
           when (slot.network) {
             AdNetwork.GIZOKRAIJAW -> "Zone ID / URL Gizokraijaw (mis. 884210)"
             AdNetwork.ADSENSE -> "AdSense Slot ID (mis. 1234567890)"
+            AdNetwork.ADMOB -> "AdMob Unit ID (ca-app-pub-xxx/yyy)"
             AdNetwork.HIGHPERF -> "HighPerf Key / ID (mis. a1b2c3d4...)"
           }
         val currentValue = slotInputs[slot.id].orEmpty()
@@ -252,6 +260,24 @@ fun AdIdMenuSheet(
                   unfocusedContainerColor = InputSurface,
                 ),
             )
+
+            if (slot.network == AdNetwork.ADMOB) {
+              Surface(
+                modifier =
+                  Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable { slotInputs[slot.id] = ADMOB_TEST_BANNER_UNIT_ID },
+                shape = RoundedCornerShape(8.dp),
+                color = PillButtonSurface,
+                border = BorderStroke(1.dp, AdMobBadge.copy(alpha = 0.6f)),
+              ) {
+                Text(
+                  text = "Gunakan Test ID Banner Google",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = AdMobBadge,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+              }
+            }
           }
         }
       }

@@ -17,11 +17,14 @@ import kotlinx.coroutines.flow.map
 private val Context.adMasterDataStore: DataStore<Preferences> by
   preferencesDataStore(name = "admaster_preferences")
 
+private const val CURRENT_SCHEMA_VERSION = 2
+
 data class SavedDashboardSettings(
   val intervalSeconds: Int,
   val autoRefreshEnabled: Boolean,
   val adSensePublisherId: String,
   val slotTags: Map<Int, SavedSlotOverride>,
+  val needsSchemaMigration: Boolean = false,
 )
 
 data class SavedSlotOverride(
@@ -35,6 +38,7 @@ data class SavedSlotOverride(
 class AdPreferencesRepository(private val context: Context) {
 
   private object Keys {
+    val SCHEMA_VERSION = intPreferencesKey("schema_version")
     val INTERVAL_SECONDS = intPreferencesKey("interval_seconds")
     val AUTO_REFRESH_ENABLED = booleanPreferencesKey("auto_refresh_enabled")
     val ADSENSE_PUBLISHER_ID = stringPreferencesKey("adsense_publisher_id")
@@ -52,6 +56,8 @@ class AdPreferencesRepository(private val context: Context) {
 
   val settingsFlow: Flow<SavedDashboardSettings> =
     context.adMasterDataStore.data.map { prefs ->
+      val schemaVersion = prefs[Keys.SCHEMA_VERSION] ?: 1
+      val needsMigration = schemaVersion < CURRENT_SCHEMA_VERSION
       val interval = (prefs[Keys.INTERVAL_SECONDS] ?: 15).coerceIn(5, 3600)
       val autoRefresh = prefs[Keys.AUTO_REFRESH_ENABLED] ?: true
       val publisherId = prefs[Keys.ADSENSE_PUBLISHER_ID].orEmpty()
@@ -60,20 +66,30 @@ class AdPreferencesRepository(private val context: Context) {
       val overrides =
         (1..8).associateWith { id ->
           val fallback = defaults.getValue(id)
-          val networkName = prefs[Keys.slotNetwork(id)]
-          val network =
-            AdNetwork.entries.firstOrNull { it.name == networkName } ?: fallback.network
-          val dims = prefs[Keys.slotDimensions(id)] ?: fallback.dimensionsLabel
-          val adId = prefs[Keys.slotAdId(id)] ?: fallback.adId
-          val tag = prefs[Keys.slotTag(id)] ?: fallback.tagOrUrl
-          val diag = prefs[Keys.slotDiagnostic(id)] ?: fallback.useDiagnosticContainer
-          SavedSlotOverride(
-            network = network,
-            dimensionsLabel = dims?.takeIf { it.isNotBlank() },
-            adId = adId,
-            tagOrUrl = tag,
-            useDiagnosticContainer = diag,
-          )
+          if (needsMigration && (id == 5 || id == 6)) {
+            SavedSlotOverride(
+              network = fallback.network,
+              dimensionsLabel = fallback.dimensionsLabel,
+              adId = "",
+              tagOrUrl = "",
+              useDiagnosticContainer = fallback.useDiagnosticContainer,
+            )
+          } else {
+            val networkName = prefs[Keys.slotNetwork(id)]
+            val network =
+              AdNetwork.entries.firstOrNull { it.name == networkName } ?: fallback.network
+            val dims = prefs[Keys.slotDimensions(id)] ?: fallback.dimensionsLabel
+            val adId = prefs[Keys.slotAdId(id)] ?: fallback.adId
+            val tag = prefs[Keys.slotTag(id)] ?: fallback.tagOrUrl
+            val diag = prefs[Keys.slotDiagnostic(id)] ?: fallback.useDiagnosticContainer
+            SavedSlotOverride(
+              network = network,
+              dimensionsLabel = dims?.takeIf { it.isNotBlank() },
+              adId = adId,
+              tagOrUrl = tag,
+              useDiagnosticContainer = diag,
+            )
+          }
         }
 
       SavedDashboardSettings(
@@ -81,6 +97,7 @@ class AdPreferencesRepository(private val context: Context) {
         autoRefreshEnabled = autoRefresh,
         adSensePublisherId = publisherId,
         slotTags = overrides,
+        needsSchemaMigration = needsMigration,
       )
     }
 
@@ -92,6 +109,7 @@ class AdPreferencesRepository(private val context: Context) {
   ) {
     val safeInterval = intervalSeconds.coerceIn(5, 3600)
     context.adMasterDataStore.edit { prefs ->
+      prefs[Keys.SCHEMA_VERSION] = CURRENT_SCHEMA_VERSION
       prefs[Keys.INTERVAL_SECONDS] = safeInterval
       prefs[Keys.AUTO_REFRESH_ENABLED] = autoRefreshEnabled
       prefs[Keys.ADSENSE_PUBLISHER_ID] = adSensePublisherId.trim()

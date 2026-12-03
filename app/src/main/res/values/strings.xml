@@ -10,6 +10,7 @@
     <string name="reload_gizokraijaw">Reload Gizokraijaw</string>
     <string name="reload_adsense">Reload AdSense</string>
     <string name="reload_highperf">Reload HighPerf</string>
+    <string name="reload_admob">Reload AdMob</string>
     <string name="force_refresh_all">Force Refresh All</string>
     <string name="progress_auto_refresh">Progress Auto Refresh</string>
     <string name="failed_to_load">Failed to Load</string>

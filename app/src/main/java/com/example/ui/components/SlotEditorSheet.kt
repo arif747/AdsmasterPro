@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
+import com.example.ui.theme.AdMobBadge
 import com.example.ui.theme.AdSenseBadge
 import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.EmeraldGreen
@@ -58,7 +61,7 @@ import com.example.ui.theme.SubPanelSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SlotEditorSheet(
   slot: AdSlotConfig,
@@ -93,15 +96,16 @@ fun SlotEditorSheet(
         fontWeight = FontWeight.Bold,
       )
 
-      // Network Selector
+      // Network Selector (FlowRow for 4 networks cleanly without truncation)
       Text(
         text = "Ad Network",
         style = MaterialTheme.typography.bodySmall,
         color = TextSecondary,
       )
-      Row(
+      FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         AdNetwork.entries.forEach { network ->
           val isSelected = selectedNetwork == network
@@ -109,19 +113,22 @@ fun SlotEditorSheet(
             when (network) {
               AdNetwork.GIZOKRAIJAW -> GizokraijawBadge
               AdNetwork.ADSENSE -> AdSenseBadge
+              AdNetwork.ADMOB -> AdMobBadge
               AdNetwork.HIGHPERF -> HighPerfBadge
             }
           Surface(
             modifier =
-              Modifier.weight(1f)
-                .defaultMinSize(minHeight = 42.dp)
+              Modifier.defaultMinSize(minHeight = 42.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .clickable { selectedNetwork = network },
             shape = RoundedCornerShape(10.dp),
             color = if (isSelected) accent else SubPanelSurface,
             border = if (isSelected) null else BorderStroke(1.dp, PanelBorder),
           ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
               Text(
                 text = network.displayName,
                 style = MaterialTheme.typography.labelMedium,
@@ -136,8 +143,18 @@ fun SlotEditorSheet(
       OutlinedTextField(
         value = adId,
         onValueChange = { adId = it },
-        label = { Text("ID Iklan Manual (Zone / Slot / Key ID)") },
-        placeholder = { Text("mis. 1234567890 atau zone_id") },
+        label = {
+          Text(
+            if (selectedNetwork == AdNetwork.ADMOB) "AdMob Ad Unit ID"
+            else "ID Iklan Manual (Zone / Slot / Key ID)"
+          )
+        },
+        placeholder = {
+          Text(
+            if (selectedNetwork == AdNetwork.ADMOB) "ca-app-pub-3940256099942544/6300978111"
+            else "mis. 1234567890 atau zone_id"
+          )
+        },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
         modifier = Modifier.fillMaxWidth().testTag("slot_editor_ad_id_input"),
@@ -151,6 +168,24 @@ fun SlotEditorSheet(
             unfocusedContainerColor = InputSurface,
           ),
       )
+
+      if (selectedNetwork == AdNetwork.ADMOB) {
+        Surface(
+          modifier =
+            Modifier.clip(RoundedCornerShape(8.dp))
+              .clickable { adId = "ca-app-pub-3940256099942544/6300978111" },
+          shape = RoundedCornerShape(8.dp),
+          color = PillButtonSurface,
+          border = BorderStroke(1.dp, AdMobBadge.copy(alpha = 0.6f)),
+        ) {
+          Text(
+            text = "Gunakan Test ID Banner Google",
+            style = MaterialTheme.typography.labelSmall,
+            color = AdMobBadge,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+          )
+        }
+      }
 
       // Dimensions Field
       OutlinedTextField(
@@ -170,60 +205,62 @@ fun SlotEditorSheet(
           ),
       )
 
-      // Tag or URL Field
-      OutlinedTextField(
-        value = tagOrUrl,
-        onValueChange = { tagOrUrl = it },
-        label = { Text("URL atau Script HTML/JS Ad Tag (opsional)") },
-        placeholder = { Text("https://... atau <script>...</script>") },
-        minLines = 3,
-        maxLines = 7,
-        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
-        modifier = Modifier.fillMaxWidth().testTag("slot_editor_tag_input"),
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CyanBrand,
-            unfocusedBorderColor = PanelBorder,
-            focusedTextColor = TextPrimary,
-            unfocusedTextColor = TextPrimary,
-            focusedContainerColor = InputSurface,
-            unfocusedContainerColor = InputSurface,
-          ),
-      )
+      if (selectedNetwork != AdNetwork.ADMOB) {
+        // Tag or URL Field (for WebView-based networks)
+        OutlinedTextField(
+          value = tagOrUrl,
+          onValueChange = { tagOrUrl = it },
+          label = { Text("URL atau Script HTML/JS Ad Tag (opsional)") },
+          placeholder = { Text("https://... atau <script>...</script>") },
+          minLines = 3,
+          maxLines = 7,
+          textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMono),
+          modifier = Modifier.fillMaxWidth().testTag("slot_editor_tag_input"),
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedBorderColor = CyanBrand,
+              unfocusedBorderColor = PanelBorder,
+              focusedTextColor = TextPrimary,
+              unfocusedTextColor = TextPrimary,
+              focusedContainerColor = InputSurface,
+              unfocusedContainerColor = InputSurface,
+            ),
+        )
 
-      // Diagnostic Container Toggle
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = SubPanelSurface,
-        border = BorderStroke(1.dp, PanelBorder),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
+        // Diagnostic Container Toggle
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = SubPanelSurface,
+          border = BorderStroke(1.dp, PanelBorder),
         ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text(
-              text = "Container WebView Siap-Muat",
-              style = MaterialTheme.typography.bodyMedium,
-              color = TextPrimary,
-            )
-            Text(
-              text = "Aktifkan kontainer WebView lokal saat tag kosong",
-              style = MaterialTheme.typography.bodySmall,
-              color = TextSecondary,
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "Container WebView Siap-Muat",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextPrimary,
+              )
+              Text(
+                text = "Aktifkan kontainer WebView lokal saat tag kosong",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+              )
+            }
+            Switch(
+              checked = useDiagnostic,
+              onCheckedChange = { useDiagnostic = it },
+              colors =
+                SwitchDefaults.colors(
+                  checkedThumbColor = Color.White,
+                  checkedTrackColor = EmeraldGreen,
+                  uncheckedTrackColor = PillButtonSurface,
+                ),
             )
           }
-          Switch(
-            checked = useDiagnostic,
-            onCheckedChange = { useDiagnostic = it },
-            colors =
-              SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = EmeraldGreen,
-                uncheckedTrackColor = PillButtonSurface,
-              ),
-          )
         }
       }
 
