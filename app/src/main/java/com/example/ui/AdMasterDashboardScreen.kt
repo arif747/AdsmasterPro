@@ -125,6 +125,12 @@ fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
             color = TextSecondary,
             textAlign = TextAlign.Center,
           )
+          Text(
+            text = stringResource(R.string.design_credit),
+            style = MaterialTheme.typography.labelSmall,
+            color = CyanBrand.copy(alpha = 0.9f),
+            textAlign = TextAlign.Center,
+          )
         }
 
         // Panel Kontrol
@@ -194,7 +200,13 @@ fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
           }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+          text = "${stringResource(R.string.app_name)} • ${stringResource(R.string.design_credit)}",
+          style = MaterialTheme.typography.bodySmall,
+          color = TextSecondary.copy(alpha = 0.7f),
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+        )
       }
     }
 
