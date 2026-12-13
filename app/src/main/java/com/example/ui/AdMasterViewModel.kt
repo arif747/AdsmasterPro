@@ -1,17 +1,14 @@
 package com.example.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AdPreferencesRepository
-import com.example.data.FirestoreAdRepository
-import com.example.data.unwrapFirestoreErrorMessage
 import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
-import com.example.model.CloudSyncStatus
 import com.example.model.DashboardUiState
 import com.example.model.SlotLoadState
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,37 +16,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-class AdMasterViewModel(
-  private val userId: String?,
-  private val userDisplayName: String,
-  private val userEmail: String,
-  private val firestoreRepository: FirestoreAdRepository?,
-  private val localRepository: AdPreferencesRepository,
-) : ViewModel() {
+class AdMasterViewModel(application: Application) : AndroidViewModel(application) {
 
-  private val _uiState =
-    MutableStateFlow(
-      DashboardUiState(
-        userDisplayName = userDisplayName,
-        userEmail = userEmail,
-        isGuestMode = firestoreRepository == null,
-        cloudSyncStatus =
-          if (firestoreRepository == null) CloudSyncStatus.LocalOnly
-          else CloudSyncStatus.Syncing,
-      )
-    )
+  private val repository = AdPreferencesRepository(application.applicationContext)
+
+  private val _uiState = MutableStateFlow(DashboardUiState())
   val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
   private var timerJob: Job? = null
-  private var settingsListenerJob: Job? = null
-  private var slotsListenerJob: Job? = null
   private var elapsedMillis: Long = 0L
 
   init {
     viewModelScope.launch {
-      val saved = localRepository.settingsFlow.first()
+      val saved = repository.settingsFlow.first()
       _uiState.update { current ->
         val updatedSlots =
           current.slots.map { slot ->
@@ -85,7 +65,7 @@ class AdMasterViewModel(
       }
       if (saved.needsSchemaMigration) {
         val current = _uiState.value
-        localRepository.saveSettings(
+        repository.saveSettings(
           intervalSeconds = current.activeIntervalSeconds,
           autoRefreshEnabled = current.autoRefreshEnabled,
           adSensePublisherId = current.adSensePublisherId,
@@ -95,163 +75,11 @@ class AdMasterViewModel(
       if (_uiState.value.autoRefreshEnabled) {
         startAutoRefreshTimer()
       }
-
-      if (firestoreRepository != null && userId != null) {
-        val initResult =
-          firestoreRepository.ensureInitialized(
-            displayName = userDisplayName,
-            email = userEmail,
-            seedSettings = saved,
-          )
-        initResult.onFailure { error ->
-          val msg = unwrapFirestoreErrorMessage(error, "Gagal menyambungkan Cloud Firestore.")
-          _uiState.update {
-            it.copy(cloudSyncStatus = CloudSyncStatus.Error(msg))
-          }
-        }
-
-        startFirestoreListeners()
-      }
     }
   }
 
-  private fun startFirestoreListeners() {
-    val repo = firestoreRepository ?: return
-    settingsListenerJob?.cancel()
-    settingsListenerJob =
-      viewModelScope.launch {
-        repo.observeDashboardSettings().collect { result ->
-          result
-            .onSuccess { cloudSettings ->
-              if (cloudSettings != null) {
-                _uiState.update { current ->
-                  val intervalChanged =
-                    current.activeIntervalSeconds != cloudSettings.intervalSeconds
-                  val autoRefreshChanged =
-                    current.autoRefreshEnabled != cloudSettings.autoRefreshEnabled
-                  current.copy(
-                    intervalInput =
-                      if (intervalChanged) cloudSettings.intervalSeconds.toString()
-                      else current.intervalInput,
-                    activeIntervalSeconds = cloudSettings.intervalSeconds,
-                    autoRefreshEnabled = cloudSettings.autoRefreshEnabled,
-                    remainingSeconds =
-                      if (intervalChanged) cloudSettings.intervalSeconds
-                      else current.remainingSeconds,
-                    progressFraction = if (intervalChanged) 0f else current.progressFraction,
-                    adSensePublisherId = cloudSettings.adSensePublisherId,
-                    cloudSyncStatus = CloudSyncStatus.Synced,
-                  ).also {
-                    if (intervalChanged) elapsedMillis = 0L
-                    if (autoRefreshChanged) {
-                      if (cloudSettings.autoRefreshEnabled) startAutoRefreshTimer()
-                      else timerJob?.cancel()
-                    }
-                  }
-                }
-                cacheCurrentStateLocally()
-              } else {
-                _uiState.update { it.copy(cloudSyncStatus = CloudSyncStatus.Synced) }
-              }
-            }
-            .onFailure { error ->
-              val msg = unwrapFirestoreErrorMessage(error, "Gagal menyinkronkan pengaturan cloud.")
-              _uiState.update {
-                it.copy(
-                  cloudSyncStatus = CloudSyncStatus.Error(msg),
-                  statusMessage = msg,
-                )
-              }
-            }
-        }
-      }
-
-    slotsListenerJob?.cancel()
-    slotsListenerJob =
-      viewModelScope.launch {
-        repo.observeAdSlots().collect { result ->
-          result
-            .onSuccess { cloudSlots ->
-              if (cloudSlots.isNotEmpty()) {
-                val cloudById = cloudSlots.associateBy { it.id }
-                _uiState.update { current ->
-                  val mergedSlots =
-                    current.slots.map { existing ->
-                      val remote = cloudById[existing.id] ?: return@map existing
-                      val configChanged =
-                        existing.network != remote.network ||
-                          existing.dimensionsLabel != remote.dimensionsLabel ||
-                          existing.adId != remote.adId ||
-                          existing.tagOrUrl != remote.tagOrUrl ||
-                          existing.useDiagnosticContainer != remote.useDiagnosticContainer
-                      if (configChanged) {
-                        existing.copy(
-                          network = remote.network,
-                          dimensionsLabel = remote.dimensionsLabel,
-                          adId = remote.adId,
-                          tagOrUrl = remote.tagOrUrl,
-                          useDiagnosticContainer = remote.useDiagnosticContainer,
-                          reloadTrigger = existing.reloadTrigger + 1L,
-                          loadState =
-                            initialLoadStateFor(
-                              adId = remote.adId,
-                              tagOrUrl = remote.tagOrUrl,
-                              useDiagnostic = remote.useDiagnosticContainer,
-                              network = remote.network,
-                            ),
-                        )
-                      } else {
-                        existing
-                      }
-                    }
-                  current.copy(
-                    slots = mergedSlots,
-                    cloudSyncStatus = CloudSyncStatus.Synced,
-                  )
-                }
-                cacheCurrentStateLocally()
-              }
-            }
-            .onFailure { error ->
-              val msg = unwrapFirestoreErrorMessage(error, "Gagal menyinkronkan slot iklan cloud.")
-              _uiState.update {
-                it.copy(
-                  cloudSyncStatus = CloudSyncStatus.Error(msg),
-                  statusMessage = msg,
-                )
-              }
-            }
-        }
-      }
-  }
-
-  private fun cacheCurrentStateLocally() {
-    val state = _uiState.value
-    viewModelScope.launch {
-      localRepository.saveSettings(
-        intervalSeconds = state.activeIntervalSeconds,
-        autoRefreshEnabled = state.autoRefreshEnabled,
-        adSensePublisherId = state.adSensePublisherId,
-        slots = state.slots,
-      )
-    }
-  }
-
-  suspend fun prepareForSignOut() {
-    withContext(NonCancellable) {
-      timerJob?.cancel()
-      settingsListenerJob?.cancel()
-      slotsListenerJob?.cancel()
-      settingsListenerJob?.join()
-      slotsListenerJob?.join()
-    }
-  }
-
-  override fun onCleared() {
-    timerJob?.cancel()
-    settingsListenerJob?.cancel()
-    slotsListenerJob?.cancel()
-    super.onCleared()
+  fun onMobileAdsInitialized() {
+    _uiState.update { it.copy(isMobileAdsInitialized = true) }
   }
 
   private fun initialLoadStateFor(
@@ -330,54 +158,19 @@ class AdMasterViewModel(
         activeIntervalSeconds = parsed,
         remainingSeconds = parsed,
         progressFraction = 0f,
-        cloudSyncStatus =
-          if (firestoreRepository == null) CloudSyncStatus.LocalOnly
-          else CloudSyncStatus.Syncing,
       )
     }
     viewModelScope.launch {
       val state = _uiState.value
-      localRepository.saveSettings(
+      repository.saveSettings(
         intervalSeconds = parsed,
         autoRefreshEnabled = state.autoRefreshEnabled,
         adSensePublisherId = state.adSensePublisherId,
         slots = state.slots,
       )
-      val repo = firestoreRepository
-      if (repo == null) {
-        _uiState.update {
-          it.copy(
-            cloudSyncStatus = CloudSyncStatus.LocalOnly,
-            statusMessage = "Pengaturan disimpan secara lokal (Interval ${parsed}s)",
-          )
-        }
-        return@launch
+      _uiState.update {
+        it.copy(statusMessage = "Pengaturan disimpan (Interval ${parsed}s)")
       }
-      val cloudResult =
-        repo.saveSettings(
-          intervalSeconds = parsed,
-          autoRefreshEnabled = state.autoRefreshEnabled,
-          adSensePublisherId = state.adSensePublisherId,
-          slots = state.slots,
-        )
-      cloudResult
-        .onSuccess {
-          _uiState.update {
-            it.copy(
-              cloudSyncStatus = CloudSyncStatus.Synced,
-              statusMessage = "Pengaturan disimpan & disinkronkan (Interval ${parsed}s)",
-            )
-          }
-        }
-        .onFailure { error ->
-          val msg = unwrapFirestoreErrorMessage(error, "Gagal menyimpan ke cloud.")
-          _uiState.update {
-            it.copy(
-              cloudSyncStatus = CloudSyncStatus.Error(msg),
-              statusMessage = "Disimpan lokal; cloud gagal: $msg",
-            )
-          }
-        }
     }
   }
 
@@ -481,6 +274,8 @@ class AdMasterViewModel(
 
   private fun updateSlotLoadState(slotId: Int, newState: SlotLoadState) {
     _uiState.update { state ->
+      val currentSlot = state.slots.firstOrNull { it.id == slotId }
+      if (currentSlot?.loadState == newState) return@update state
       state.copy(
         slots =
           state.slots.map { slot ->
@@ -499,11 +294,11 @@ class AdMasterViewModel(
   }
 
   fun saveManualAdIds(publisherId: String, slotAdIds: Map<Int, String>) {
-    val cleanPubId = publisherId.trim().take(128)
+    val cleanPubId = publisherId.trim()
     _uiState.update { state ->
       val updatedSlots =
         state.slots.map { slot ->
-          val newAdId = (slotAdIds[slot.id]?.trim() ?: slot.adId).take(256)
+          val newAdId = slotAdIds[slot.id]?.trim() ?: slot.adId
           slot.copy(
             adId = newAdId,
             reloadTrigger = slot.reloadTrigger + 1L,
@@ -520,46 +315,17 @@ class AdMasterViewModel(
         adSensePublisherId = cleanPubId,
         slots = updatedSlots,
         isAdIdMenuOpen = false,
-        cloudSyncStatus =
-          if (firestoreRepository == null) CloudSyncStatus.LocalOnly
-          else CloudSyncStatus.Syncing,
-        statusMessage =
-          if (firestoreRepository == null) "ID Iklan disimpan secara lokal & dimuat ulang"
-          else "Menyimpan ID Iklan & menyinkronkan ke cloud...",
+        statusMessage = "ID Iklan disimpan & dimuat ulang",
       )
     }
     viewModelScope.launch {
       val state = _uiState.value
-      localRepository.saveSettings(
+      repository.saveSettings(
         intervalSeconds = state.activeIntervalSeconds,
         autoRefreshEnabled = state.autoRefreshEnabled,
         adSensePublisherId = state.adSensePublisherId,
         slots = state.slots,
       )
-      val repo = firestoreRepository ?: return@launch
-      val cloudResult =
-        repo.saveManualAdIds(
-          publisherId = state.adSensePublisherId,
-          slots = state.slots,
-        )
-      cloudResult
-        .onSuccess {
-          _uiState.update {
-            it.copy(
-              cloudSyncStatus = CloudSyncStatus.Synced,
-              statusMessage = "ID Iklan disimpan & disinkronkan ke cloud",
-            )
-          }
-        }
-        .onFailure { error ->
-          val msg = unwrapFirestoreErrorMessage(error, "Gagal menyinkronkan ID iklan ke cloud.")
-          _uiState.update {
-            it.copy(
-              cloudSyncStatus = CloudSyncStatus.Error(msg),
-              statusMessage = msg,
-            )
-          }
-        }
     }
   }
 
@@ -583,9 +349,9 @@ class AdMasterViewModel(
       val updatedSlots =
         state.slots.map { slot ->
           if (slot.id == slotId) {
-            val trimmedAdId = adId.trim().take(256)
-            val trimmedTag = tagOrUrl.trim().take(4096)
-            val trimmedDim = dimensionsLabel.trim().take(64).takeIf { it.isNotBlank() }
+            val trimmedAdId = adId.trim()
+            val trimmedTag = tagOrUrl.trim()
+            val trimmedDim = dimensionsLabel.trim().takeIf { it.isNotBlank() }
             slot.copy(
               network = network,
               dimensionsLabel = trimmedDim,
@@ -603,41 +369,26 @@ class AdMasterViewModel(
       state.copy(
         slots = updatedSlots,
         editingSlotId = null,
-        cloudSyncStatus =
-          if (firestoreRepository == null) CloudSyncStatus.LocalOnly
-          else CloudSyncStatus.Syncing,
         statusMessage = "Slot $slotId diperbarui",
       )
     }
     viewModelScope.launch {
       val state = _uiState.value
-      localRepository.saveSettings(
+      repository.saveSettings(
         intervalSeconds = state.activeIntervalSeconds,
         autoRefreshEnabled = state.autoRefreshEnabled,
         adSensePublisherId = state.adSensePublisherId,
         slots = state.slots,
       )
-      val repo = firestoreRepository ?: return@launch
-      val updatedSlot = state.slots.firstOrNull { it.id == slotId }
-      if (updatedSlot != null) {
-        repo.saveSlotConfiguration(updatedSlot)
-          .onSuccess {
-            _uiState.update { it.copy(cloudSyncStatus = CloudSyncStatus.Synced) }
-          }
-          .onFailure { error ->
-            val msg = unwrapFirestoreErrorMessage(error, "Gagal menyimpan slot $slotId ke cloud.")
-            _uiState.update {
-              it.copy(
-                cloudSyncStatus = CloudSyncStatus.Error(msg),
-                statusMessage = msg,
-              )
-            }
-          }
-      }
     }
   }
 
   fun clearStatusMessage() {
     _uiState.update { it.copy(statusMessage = null) }
+  }
+
+  override fun onCleared() {
+    timerJob?.cancel()
+    super.onCleared()
   }
 }

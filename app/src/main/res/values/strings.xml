@@ -23,17 +23,4 @@
     <string name="manual_ad_id_menu_subtitle">Masukkan ID Publisher, Zone ID, atau Slot ID untuk setiap jaringan iklan.</string>
     <string name="save_all_ad_ids">Simpan Semua ID</string>
     <string name="design_credit">design by arif_raider</string>
-    <string name="sign_in_title">Masuk untuk Sinkronisasi Cloud</string>
-    <string name="sign_in_subtitle">Simpan konfigurasi 8 slot iklan dan pengaturan auto-refresh Anda dengan aman di Firebase.</string>
-    <string name="sign_in_with_google">Masuk dengan Google</string>
-    <string name="signing_in">Memproses masuk...</string>
-    <string name="checking_session">Memeriksa sesi Google...</string>
-    <string name="sign_out">Keluar</string>
-    <string name="cloud_sync_active">Cloud Sync Aktif</string>
-    <string name="cloud_sync_syncing">Menyinkronkan...</string>
-    <string name="cloud_sync_error">Sinkronisasi Terkendala</string>
-    <string name="continue_without_login">Lanjut Tanpa Login</string>
-    <string name="local_mode_title">Mode Tanpa Login</string>
-    <string name="local_mode_subtitle">Tersimpan lokal di perangkat</string>
-    <string name="sign_in_short">Login</string>
 </resources>

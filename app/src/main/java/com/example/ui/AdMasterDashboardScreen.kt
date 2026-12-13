@@ -1,8 +1,6 @@
 package com.example.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,23 +16,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.RocketLaunch
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,16 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.model.CloudSyncStatus
+import com.example.model.AdNetwork
+import com.example.model.AdSlotConfig
 import com.example.ui.components.AdIdMenuSheet
 import com.example.ui.components.AdSlotCard
 import com.example.ui.components.ControlPanelCard
@@ -66,23 +54,14 @@ import com.example.ui.theme.BgGradientTop
 import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.EmeraldGreen
-import com.example.ui.theme.GizokraijawBorder
-import com.example.ui.theme.GizokraijawErrorText
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.MintGreen
-import com.example.ui.theme.PanelBorder
 import com.example.ui.theme.PanelSurface
-import com.example.ui.theme.PillButtonBorder
-import com.example.ui.theme.PillButtonSurface
 import com.example.ui.theme.SkyBlue
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
-fun AdMasterDashboardScreen(
-  viewModel: AdMasterViewModel,
-  onSignOutClick: () -> Unit,
-) {
+fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -156,15 +135,6 @@ fun AdMasterDashboardScreen(
           )
         }
 
-        // Cloud Sync Account Bar
-        CloudAccountSyncBar(
-          displayName = uiState.userDisplayName,
-          email = uiState.userEmail,
-          isGuestMode = uiState.isGuestMode,
-          syncStatus = uiState.cloudSyncStatus,
-          onAuthActionClick = onSignOutClick,
-        )
-
         // Panel Kontrol
         ControlPanelCard(
           state = uiState,
@@ -203,30 +173,34 @@ fun AdMasterDashboardScreen(
           GradientLinearProgress(progress = uiState.progressFraction)
         }
 
-        // 8-Slot Adaptive Grid (2 columns on phone, 4 columns on expanded tablet)
+        // 8-Slot Adaptive Grid: AdMob spans 2 columns so banner width is >= 320dp
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val columnCount = if (maxWidth >= 840.dp) 4 else 2
-          val rows = uiState.slots.chunked(columnCount)
+          val rows = remember(uiState.slots, columnCount) { buildSlotRows(uiState.slots, columnCount) }
 
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            rows.forEach { rowSlots ->
+            rows.forEach { rowItems ->
+              val usedColumns = rowItems.sumOf { it.span }
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
-                rowSlots.forEach { slot ->
+                rowItems.forEach { item ->
                   AdSlotCard(
-                    slot = slot,
+                    slot = item.slot,
                     adSensePublisherId = uiState.adSensePublisherId,
+                    isMobileAdsInitialized = uiState.isMobileAdsInitialized,
                     onReloadSlot = viewModel::onReloadSlot,
                     onEditSlot = viewModel::openSlotEditor,
                     onLoadStarted = viewModel::onSlotLoadStarted,
                     onLoadFinished = viewModel::onSlotLoadFinished,
                     onLoadFailed = viewModel::onSlotLoadFailed,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(item.span.toFloat()),
                   )
                 }
-                repeat(columnCount - rowSlots.size) { Spacer(modifier = Modifier.weight(1f)) }
+                repeat(columnCount - usedColumns) {
+                  Spacer(modifier = Modifier.weight(1f))
+                }
               }
             }
           }
@@ -273,122 +247,35 @@ fun AdMasterDashboardScreen(
   }
 }
 
-@Composable
-private fun CloudAccountSyncBar(
-  displayName: String,
-  email: String,
-  isGuestMode: Boolean,
-  syncStatus: CloudSyncStatus,
-  onAuthActionClick: () -> Unit,
-) {
-  val syncIcon =
-    when (syncStatus) {
-      CloudSyncStatus.Synced -> Icons.Filled.CloudDone
-      CloudSyncStatus.Syncing -> Icons.Filled.Sync
-      CloudSyncStatus.LocalOnly -> Icons.Filled.Smartphone
-      is CloudSyncStatus.Error -> Icons.Filled.CloudOff
-    }
-  val syncColor =
-    when (syncStatus) {
-      CloudSyncStatus.Synced -> MintGreen
-      CloudSyncStatus.Syncing -> CyanBrand
-      CloudSyncStatus.LocalOnly -> CyanBrand
-      is CloudSyncStatus.Error -> GizokraijawErrorText
-    }
-  val syncLabel =
-    when (syncStatus) {
-      CloudSyncStatus.Synced -> stringResource(R.string.cloud_sync_active)
-      CloudSyncStatus.Syncing -> stringResource(R.string.cloud_sync_syncing)
-      CloudSyncStatus.LocalOnly -> stringResource(R.string.local_mode_subtitle)
-      is CloudSyncStatus.Error -> stringResource(R.string.cloud_sync_error)
-    }
-  val borderColor =
-    if (syncStatus is CloudSyncStatus.Error) GizokraijawBorder else PanelBorder
-  val primaryText =
-    if (isGuestMode) stringResource(R.string.local_mode_title)
-    else displayName.ifBlank { email.ifBlank { "Google Account" } }
-  val secondaryText =
-    if (!isGuestMode && email.isNotBlank()) "$syncLabel • $email" else syncLabel
-  val actionLabel =
-    if (isGuestMode) stringResource(R.string.sign_in_short)
-    else stringResource(R.string.sign_out)
-  val actionIcon =
-    if (isGuestMode) Icons.AutoMirrored.Filled.Login
-    else Icons.AutoMirrored.Filled.Logout
-  val actionTag =
-    if (isGuestMode) "sign_in_from_dashboard_button" else "sign_out_button"
+private data class GridSlotItem(
+  val slot: AdSlotConfig,
+  val span: Int,
+)
 
-  Surface(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(14.dp),
-    color = PanelSurface.copy(alpha = 0.88f),
-    border = BorderStroke(1.dp, borderColor),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Row(
-        modifier = Modifier.weight(1f).padding(end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        Icon(
-          imageVector = syncIcon,
-          contentDescription = syncLabel,
-          tint = syncColor,
-          modifier = Modifier.size(20.dp),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(
-            text = primaryText,
-            style = MaterialTheme.typography.labelLarge,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = secondaryText,
-            style = MaterialTheme.typography.bodySmall,
-            color = syncColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
+private fun buildSlotRows(slots: List<AdSlotConfig>, columnCount: Int): List<List<GridSlotItem>> {
+  val rows = mutableListOf<List<GridSlotItem>>()
+  var currentRow = mutableListOf<GridSlotItem>()
+  var currentSpan = 0
 
-      Surface(
-        modifier =
-          Modifier.defaultMinSize(minHeight = 48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onAuthActionClick)
-            .testTag(actionTag),
-        shape = CircleShape,
-        color = PillButtonSurface,
-        border = BorderStroke(1.dp, PillButtonBorder),
-      ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Icon(
-            imageVector = actionIcon,
-            contentDescription = actionLabel,
-            tint = if (isGuestMode) CyanBrand else TextSecondary,
-            modifier = Modifier.size(16.dp),
-          )
-          Text(
-            text = actionLabel,
-            style = MaterialTheme.typography.labelMedium,
-            color = TextPrimary,
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
-      }
+  slots.forEach { slot ->
+    val desiredSpan = if (slot.network == AdNetwork.ADMOB) 2.coerceAtMost(columnCount) else 1
+    if (currentSpan + desiredSpan > columnCount && currentRow.isNotEmpty()) {
+      rows.add(currentRow)
+      currentRow = mutableListOf()
+      currentSpan = 0
+    }
+    currentRow.add(GridSlotItem(slot = slot, span = desiredSpan))
+    currentSpan += desiredSpan
+    if (currentSpan >= columnCount) {
+      rows.add(currentRow)
+      currentRow = mutableListOf()
+      currentSpan = 0
     }
   }
+  if (currentRow.isNotEmpty()) {
+    rows.add(currentRow)
+  }
+  return rows
 }
 
 @Composable

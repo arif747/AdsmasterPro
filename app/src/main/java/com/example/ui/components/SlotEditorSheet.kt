@@ -170,20 +170,40 @@ fun SlotEditorSheet(
       )
 
       if (selectedNetwork == AdNetwork.ADMOB) {
-        Surface(
-          modifier =
-            Modifier.clip(RoundedCornerShape(8.dp))
-              .clickable { adId = "ca-app-pub-3940256099942544/6300978111" },
-          shape = RoundedCornerShape(8.dp),
-          color = PillButtonSurface,
-          border = BorderStroke(1.dp, AdMobBadge.copy(alpha = 0.6f)),
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = "Gunakan Test ID Banner Google",
-            style = MaterialTheme.typography.labelSmall,
-            color = AdMobBadge,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-          )
+          Surface(
+            modifier =
+              Modifier.clip(RoundedCornerShape(8.dp))
+                .clickable { adId = "ca-app-pub-3940256099942544/6300978111" },
+            shape = RoundedCornerShape(8.dp),
+            color = PillButtonSurface,
+            border = BorderStroke(1.dp, AdMobBadge.copy(alpha = 0.6f)),
+          ) {
+            Text(
+              text = "Test ID Google",
+              style = MaterialTheme.typography.labelSmall,
+              color = AdMobBadge,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+          }
+          Surface(
+            modifier =
+              Modifier.clip(RoundedCornerShape(8.dp))
+                .clickable { adId = "ca-app-pub-7539473819472472/2558427609" },
+            shape = RoundedCornerShape(8.dp),
+            color = PillButtonSurface,
+            border = BorderStroke(1.dp, CyanBrand.copy(alpha = 0.6f)),
+          ) {
+            Text(
+              text = "Live ID Anda",
+              style = MaterialTheme.typography.labelSmall,
+              color = CyanBrand,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+          }
         }
       }
 

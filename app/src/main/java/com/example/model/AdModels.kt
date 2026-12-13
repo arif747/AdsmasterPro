@@ -29,32 +29,19 @@ data class AdSlotConfig(
   val reloadCount: Int = 0,
 )
 
-sealed interface CloudSyncStatus {
-  data object Syncing : CloudSyncStatus
-
-  data object Synced : CloudSyncStatus
-
-  data object LocalOnly : CloudSyncStatus
-
-  data class Error(val message: String) : CloudSyncStatus
-}
-
 data class DashboardUiState(
   val intervalInput: String = "15",
   val activeIntervalSeconds: Int = 15,
   val autoRefreshEnabled: Boolean = true,
   val remainingSeconds: Int = 15,
   val progressFraction: Float = 0f,
-  val adSensePublisherId: String = "",
+  val adSensePublisherId: String = "ca-pub-7539473819472472",
   val slots: List<AdSlotConfig> = defaultAdSlots(),
   val editingSlotId: Int? = null,
   val isAdIdMenuOpen: Boolean = false,
   val statusMessage: String? = null,
   val totalRefreshes: Int = 0,
-  val userDisplayName: String = "",
-  val userEmail: String = "",
-  val isGuestMode: Boolean = false,
-  val cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.Syncing,
+  val isMobileAdsInitialized: Boolean = false,
 ) {
   val progressPercent: Int
     get() = (progressFraction.coerceIn(0f, 1f) * 100f).toInt()
@@ -65,20 +52,36 @@ fun defaultAdSlots(): List<AdSlotConfig> =
     AdSlotConfig(
       id = 1,
       network = AdNetwork.GIZOKRAIJAW,
-      loadState = SlotLoadState.Failed("Failed to Load"),
+      dimensionsLabel = "Banner",
+      adId = "8842101",
+      loadState = SlotLoadState.Loading,
     ),
     AdSlotConfig(
       id = 2,
       network = AdNetwork.GIZOKRAIJAW,
-      loadState = SlotLoadState.Failed("Failed to Load"),
+      dimensionsLabel = "Banner",
+      adId = "8842102",
+      loadState = SlotLoadState.Loading,
     ),
-    AdSlotConfig(id = 3, network = AdNetwork.ADSENSE, loadState = SlotLoadState.Idle),
-    AdSlotConfig(id = 4, network = AdNetwork.ADSENSE, loadState = SlotLoadState.Idle),
+    AdSlotConfig(
+      id = 3,
+      network = AdNetwork.ADSENSE,
+      dimensionsLabel = "Auto",
+      adId = "1234567893",
+      loadState = SlotLoadState.Loading,
+    ),
+    AdSlotConfig(
+      id = 4,
+      network = AdNetwork.ADSENSE,
+      dimensionsLabel = "Auto",
+      adId = "1234567894",
+      loadState = SlotLoadState.Loading,
+    ),
     AdSlotConfig(
       id = 5,
       network = AdNetwork.ADMOB,
       dimensionsLabel = "Adaptive",
-      adId = "ca-app-pub-7539473819472472/2558427609",
+      adId = "ca-app-pub-3940256099942544/6300978111",
       useDiagnosticContainer = false,
       loadState = SlotLoadState.Loading,
     ),
@@ -86,7 +89,7 @@ fun defaultAdSlots(): List<AdSlotConfig> =
       id = 6,
       network = AdNetwork.ADMOB,
       dimensionsLabel = "Adaptive",
-      adId = "ca-app-pub-7539473819472472/2558427609",
+      adId = "ca-app-pub-3940256099942544/6300978111",
       useDiagnosticContainer = false,
       loadState = SlotLoadState.Loading,
     ),
@@ -94,6 +97,7 @@ fun defaultAdSlots(): List<AdSlotConfig> =
       id = 7,
       network = AdNetwork.HIGHPERF,
       dimensionsLabel = "300x250",
+      adId = "testkey300x250slot007",
       useDiagnosticContainer = true,
       loadState = SlotLoadState.Loading,
     ),
@@ -101,6 +105,7 @@ fun defaultAdSlots(): List<AdSlotConfig> =
       id = 8,
       network = AdNetwork.HIGHPERF,
       dimensionsLabel = "300x250",
+      adId = "testkey300x250slot008",
       useDiagnosticContainer = true,
       loadState = SlotLoadState.Loading,
     ),
