@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated AdMaster Pro user profile document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "DashboardSettings": {
+      "title": "DashboardSettings",
+      "description": "User-scoped auto-refresh timer and publisher configuration for AdMaster Pro.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "intervalSeconds": {
+          "type": "integer",
+          "description": "Auto-refresh interval in seconds (5 to 3600)."
+        },
+        "autoRefreshEnabled": {
+          "type": "boolean",
+          "description": "Whether the auto-refresh countdown timer is enabled."
+        },
+        "adSensePublisherId": {
+          "type": "string",
+          "description": "Optional global AdSense publisher ID (e.g. ca-pub-...)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "intervalSeconds", "autoRefreshEnabled", "adSensePublisherId", "createdAt", "updatedAt"]
+    },
+    "AdSlotConfig": {
+      "title": "AdSlotConfig",
+      "description": "Configuration for a single advertising slot (1 through 8) in AdMaster Pro.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "slotNumber": {
+          "type": "integer",
+          "description": "Slot index between 1 and 8."
+        },
+        "network": {
+          "type": "string",
+          "enum": ["GIZOKRAIJAW", "ADSENSE", "ADMOB", "HIGHPERF"],
+          "description": "Advertising network assigned to this slot."
+        },
+        "dimensionsLabel": {
+          "type": "string",
+          "description": "Display dimensions label (e.g. Adaptive, 300x250, or empty)."
+        },
+        "adId": {
+          "type": "string",
+          "description": "Ad unit ID, Zone ID, or Slot ID."
+        },
+        "tagOrUrl": {
+          "type": "string",
+          "description": "Optional custom HTML/JS ad tag or URL."
+        },
+        "diagnosticEnabled": {
+          "type": "boolean",
+          "description": "Whether the diagnostic ad container mode is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when slot was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when slot was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "slotNumber", "network", "dimensionsLabel", "adId", "tagOrUrl", "diagnosticEnabled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/DashboardSettings" },
+      "description": "Owner-only dashboard timer and publisher settings (settingId = 'dashboard')."
+    },
+    "/users/{userId}/slots/{slotId}": {
+      "schema": { "$ref": "#/entities/AdSlotConfig" },
+      "description": "Owner-only multi-network ad slot configurations keyed by slot number '1'..'8'."
+    }
+  }
+}

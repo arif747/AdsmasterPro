@@ -29,6 +29,16 @@ data class AdSlotConfig(
   val reloadCount: Int = 0,
 )
 
+sealed interface CloudSyncStatus {
+  data object Syncing : CloudSyncStatus
+
+  data object Synced : CloudSyncStatus
+
+  data object LocalOnly : CloudSyncStatus
+
+  data class Error(val message: String) : CloudSyncStatus
+}
+
 data class DashboardUiState(
   val intervalInput: String = "15",
   val activeIntervalSeconds: Int = 15,
@@ -41,6 +51,10 @@ data class DashboardUiState(
   val isAdIdMenuOpen: Boolean = false,
   val statusMessage: String? = null,
   val totalRefreshes: Int = 0,
+  val userDisplayName: String = "",
+  val userEmail: String = "",
+  val isGuestMode: Boolean = false,
+  val cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.Syncing,
 ) {
   val progressPercent: Int
     get() = (progressFraction.coerceIn(0f, 1f) * 100f).toInt()

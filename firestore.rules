@@ -1,0 +1,163 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data, userId) {
+      return data.uid is string &&
+             data.uid == userId &&
+             data.uid.size() >= 1 &&
+             data.uid.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() <= 100 &&
+             data.email is string &&
+             data.email.size() <= 200 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidDashboardSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.intervalSeconds is int &&
+             data.intervalSeconds >= 5 &&
+             data.intervalSeconds <= 3600 &&
+             data.autoRefreshEnabled is bool &&
+             data.adSensePublisherId is string &&
+             data.adSensePublisherId.size() <= 128 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidAdSlot(data, userId, slotId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.slotNumber is int &&
+             data.slotNumber >= 1 &&
+             data.slotNumber <= 8 &&
+             string(data.slotNumber) == slotId &&
+             data.network is string &&
+             data.network in ['GIZOKRAIJAW', 'ADSENSE', 'ADMOB', 'HIGHPERF'] &&
+             data.dimensionsLabel is string &&
+             data.dimensionsLabel.size() <= 64 &&
+             data.adId is string &&
+             data.adId.size() <= 256 &&
+             data.tagOrUrl is string &&
+             data.tagOrUrl.size() <= 4096 &&
+             data.diagnosticEnabled is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingId == 'dashboard';
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         settingId == 'dashboard' &&
+                         incoming().keys().hasAll(['userId', 'intervalSeconds', 'autoRefreshEnabled', 'adSensePublisherId', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'intervalSeconds', 'autoRefreshEnabled', 'adSensePublisherId', 'createdAt', 'updatedAt']) &&
+                         isValidDashboardSettings(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         settingId == 'dashboard' &&
+                         isValidDashboardSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['intervalSeconds', 'autoRefreshEnabled', 'adSensePublisherId', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['adSensePublisherId', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && settingId == 'dashboard';
+      }
+
+      match /slots/{slotId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(slotId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(slotId) &&
+                         incoming().keys().hasAll(['userId', 'slotNumber', 'network', 'dimensionsLabel', 'adId', 'tagOrUrl', 'diagnosticEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'slotNumber', 'network', 'dimensionsLabel', 'adId', 'tagOrUrl', 'diagnosticEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidAdSlot(incoming(), userId, slotId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(slotId) &&
+                         isValidAdSlot(incoming(), userId, slotId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().slotNumber == existing().slotNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['network', 'dimensionsLabel', 'adId', 'tagOrUrl', 'diagnosticEnabled', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['adId', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(slotId);
+      }
+    }
+  }
+}
