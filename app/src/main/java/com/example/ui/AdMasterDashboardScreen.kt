@@ -1,5 +1,8 @@
 package com.example.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,16 +33,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.model.AdNetwork
@@ -48,6 +55,8 @@ import com.example.ui.components.AdIdMenuSheet
 import com.example.ui.components.AdSlotCard
 import com.example.ui.components.ControlPanelCard
 import com.example.ui.components.SlotEditorSheet
+import com.example.ui.components.VpnLocationCard
+import kotlinx.coroutines.launch
 import com.example.ui.theme.BgGradientBottom
 import com.example.ui.theme.BgGradientMid
 import com.example.ui.theme.BgGradientTop
@@ -64,6 +73,13 @@ import com.example.ui.theme.TextSecondary
 fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
+  val context = LocalContext.current
+  val coroutineScope = rememberCoroutineScope()
+  val vpnSettingsUnavailableText = stringResource(R.string.vpn_settings_unavailable)
+
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    viewModel.refreshVpnAndLocation(debounceMs = 300L)
+  }
 
   LaunchedEffect(uiState.statusMessage) {
     val msg = uiState.statusMessage
@@ -134,6 +150,25 @@ fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
             textAlign = TextAlign.Center,
           )
         }
+
+        // Status VPN & Lokasi Jaringan
+        VpnLocationCard(
+          vpnStatus = uiState.vpnStatus,
+          onOpenVpnSettings = {
+            try {
+              context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+              try {
+                context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+              } catch (_: ActivityNotFoundException) {
+                coroutineScope.launch {
+                  snackbarHostState.showSnackbar(vpnSettingsUnavailableText)
+                }
+              }
+            }
+          },
+          onRefreshLocation = { viewModel.refreshVpnAndLocation() },
+        )
 
         // Panel Kontrol
         ControlPanelCard(

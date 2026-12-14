@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AdPreferencesRepository
+import com.example.data.NetworkVpnMonitor
 import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
 import com.example.model.DashboardUiState
+import com.example.model.LocationLookupState
 import com.example.model.SlotLoadState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,14 +22,30 @@ import kotlinx.coroutines.launch
 class AdMasterViewModel(application: Application) : AndroidViewModel(application) {
 
   private val repository = AdPreferencesRepository(application.applicationContext)
+  private val networkVpnMonitor = NetworkVpnMonitor(application.applicationContext)
 
   private val _uiState = MutableStateFlow(DashboardUiState())
   val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
   private var timerJob: Job? = null
+  private var locationFetchJob: Job? = null
   private var elapsedMillis: Long = 0L
 
   init {
+    viewModelScope.launch {
+      networkVpnMonitor.observeVpnAndNetwork().collect { snapshot ->
+        _uiState.update { current ->
+          current.copy(
+            vpnStatus =
+              current.vpnStatus.copy(
+                isVpnActive = snapshot.isVpnActive,
+                isNetworkConnected = snapshot.isNetworkConnected,
+              )
+          )
+        }
+        refreshVpnAndLocation(debounceMs = 600L)
+      }
+    }
     viewModelScope.launch {
       val saved = repository.settingsFlow.first()
       _uiState.update { current ->
@@ -80,6 +98,44 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
 
   fun onMobileAdsInitialized() {
     _uiState.update { it.copy(isMobileAdsInitialized = true) }
+  }
+
+  fun refreshVpnAndLocation(debounceMs: Long = 0L) {
+    val initialSnapshot = networkVpnMonitor.checkCurrentSnapshot()
+    _uiState.update { current ->
+      current.copy(
+        vpnStatus =
+          current.vpnStatus.copy(
+            isVpnActive = initialSnapshot.isVpnActive || current.vpnStatus.isVpnActive,
+            isNetworkConnected = initialSnapshot.isNetworkConnected,
+            locationState = LocationLookupState.Loading,
+          )
+      )
+    }
+    locationFetchJob?.cancel()
+    locationFetchJob =
+      viewModelScope.launch {
+        if (debounceMs > 0L) {
+          delay(debounceMs)
+        }
+        val latestSnapshot = networkVpnMonitor.checkCurrentSnapshot()
+        val result =
+          if (!latestSnapshot.isNetworkConnected) {
+            LocationLookupState.Error("Tidak ada koneksi internet")
+          } else {
+            networkVpnMonitor.fetchPublicNetworkLocation()
+          }
+        _uiState.update { current ->
+          current.copy(
+            vpnStatus =
+              current.vpnStatus.copy(
+                isVpnActive = latestSnapshot.isVpnActive,
+                isNetworkConnected = latestSnapshot.isNetworkConnected,
+                locationState = result,
+              )
+          )
+        }
+      }
   }
 
   private fun initialLoadStateFor(
@@ -389,6 +445,7 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
 
   override fun onCleared() {
     timerJob?.cancel()
+    locationFetchJob?.cancel()
     super.onCleared()
   }
 }

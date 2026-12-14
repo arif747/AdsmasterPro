@@ -23,4 +23,11 @@
     <string name="manual_ad_id_menu_subtitle">Masukkan ID Publisher, Zone ID, atau Slot ID untuk setiap jaringan iklan.</string>
     <string name="save_all_ad_ids">Simpan Semua ID</string>
     <string name="design_credit">design by arif_raider</string>
+    <string name="vpn_status_title">Status VPN &amp; Lokasi</string>
+    <string name="vpn_active">VPN AKTIF</string>
+    <string name="vpn_inactive">NONAKTIF</string>
+    <string name="vpn_settings_button">Atur VPN</string>
+    <string name="location_detecting">Mendeteksi lokasi &amp; IP jaringan...</string>
+    <string name="refresh_location_desc">Perbarui status VPN dan lokasi</string>
+    <string name="vpn_settings_unavailable">Pengaturan VPN tidak tersedia di perangkat ini</string>
 </resources>

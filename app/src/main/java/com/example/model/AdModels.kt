@@ -29,6 +29,27 @@ data class AdSlotConfig(
   val reloadCount: Int = 0,
 )
 
+sealed interface LocationLookupState {
+  data object Loading : LocationLookupState
+
+  data class Loaded(
+    val ipAddress: String,
+    val city: String,
+    val region: String,
+    val country: String,
+    val countryCode: String,
+    val isp: String,
+  ) : LocationLookupState
+
+  data class Error(val reason: String) : LocationLookupState
+}
+
+data class VpnStatusUiState(
+  val isVpnActive: Boolean = false,
+  val isNetworkConnected: Boolean = true,
+  val locationState: LocationLookupState = LocationLookupState.Loading,
+)
+
 data class DashboardUiState(
   val intervalInput: String = "15",
   val activeIntervalSeconds: Int = 15,
@@ -42,6 +63,7 @@ data class DashboardUiState(
   val statusMessage: String? = null,
   val totalRefreshes: Int = 0,
   val isMobileAdsInitialized: Boolean = false,
+  val vpnStatus: VpnStatusUiState = VpnStatusUiState(),
 ) {
   val progressPercent: Int
     get() = (progressFraction.coerceIn(0f, 1f) * 100f).toInt()
