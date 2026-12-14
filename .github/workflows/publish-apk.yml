@@ -8,6 +8,7 @@ on:
     paths:
       - apk-distribution/app-debug.apk
       - apk-distribution/app-debug.apk.sha256
+      - .github/workflows/publish-apk.yml
   workflow_dispatch:
 
 permissions:
@@ -21,6 +22,8 @@ jobs:
   publish:
     name: Validate & Publish Prebuilt Debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -45,13 +48,19 @@ jobs:
             exit 1
           fi
 
-          (cd apk-distribution && sha256sum -c app-debug.apk.sha256)
+          EXPECTED_SHA256=$(tr -d '\r' < "$SHA_FILE" | awk '{print $1}')
+          ACTUAL_SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
+
+          if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
+            echo "::error::SHA-256 checksum mismatch (expected: ${EXPECTED_SHA256:-empty}, actual: ${ACTUAL_SHA256})"
+            exit 1
+          fi
 
           unzip -tq "$APK_FILE"
 
           APK_SIZE_BYTES=$(stat -c '%s' "$APK_FILE")
           APK_SIZE_HUMAN=$(numfmt --to=iec-i --suffix=B "$APK_SIZE_BYTES" 2>/dev/null || echo "${APK_SIZE_BYTES} bytes")
-          APK_SHA256=$(awk '{print $1}' "$SHA_FILE")
+          APK_SHA256="$ACTUAL_SHA256"
           RELEASE_TAG="debug-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
 
           echo "apk_size=${APK_SIZE_HUMAN} (${APK_SIZE_BYTES} bytes)" >> "$GITHUB_OUTPUT"
@@ -80,6 +89,7 @@ jobs:
           RELEASE_URL=$(gh release create "$RELEASE_TAG" \
             "apk-distribution/app-debug.apk#app-debug.apk" \
             "apk-distribution/app-debug.apk.sha256#app-debug.apk.sha256" \
+            --target "$GITHUB_SHA" \
             --title "AdMaster Pro Debug APK ($RELEASE_TAG)" \
             --notes "$NOTES" \
             --latest)
