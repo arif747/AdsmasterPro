@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 private val Context.adMasterDataStore: DataStore<Preferences> by
   preferencesDataStore(name = "admaster_preferences")
 
-private const val CURRENT_SCHEMA_VERSION = 4
+private const val CURRENT_SCHEMA_VERSION = 5
 private const val DEFAULT_ADSENSE_PUBLISHER_ID = "ca-pub-7539473819472472"
 
 data class SavedDashboardSettings(
@@ -63,31 +63,33 @@ class AdPreferencesRepository(private val context: Context) {
       val autoRefresh = prefs[Keys.AUTO_REFRESH_ENABLED] ?: true
       val publisherId =
         prefs[Keys.ADSENSE_PUBLISHER_ID]?.takeIf { it.isNotBlank() } ?: DEFAULT_ADSENSE_PUBLISHER_ID
-      val defaults = defaultAdSlots().associateBy { it.id }
+      val defaults = defaultAdSlots()
 
       val overrides =
-        (1..8).associateWith { id ->
-          val fallback = defaults.getValue(id)
+        defaults.associate { fallback ->
+          val id = fallback.id
           if (needsMigration) {
             val networkName = prefs[Keys.slotNetwork(id)]
+            val resetAdMobFromOldSchema = schemaVersion < 4 && (id == 5 || id == 6)
             val network =
-              if (id == 5 || id == 6) fallback.network
+              if (resetAdMobFromOldSchema) fallback.network
               else AdNetwork.entries.firstOrNull { it.name == networkName } ?: fallback.network
             val storedAdId = prefs[Keys.slotAdId(id)].orEmpty()
             val migratedAdId =
-              if (id == 5 || id == 6) fallback.adId
+              if (resetAdMobFromOldSchema) fallback.adId
               else storedAdId.ifBlank { fallback.adId }
             val dims =
               prefs[Keys.slotDimensions(id)]?.takeIf { it.isNotBlank() } ?: fallback.dimensionsLabel
             val tag = prefs[Keys.slotTag(id)].orEmpty()
             val diag = prefs[Keys.slotDiagnostic(id)] ?: fallback.useDiagnosticContainer
-            SavedSlotOverride(
-              network = network,
-              dimensionsLabel = dims,
-              adId = migratedAdId,
-              tagOrUrl = tag,
-              useDiagnosticContainer = diag,
-            )
+            id to
+              SavedSlotOverride(
+                network = network,
+                dimensionsLabel = dims,
+                adId = migratedAdId,
+                tagOrUrl = tag,
+                useDiagnosticContainer = diag,
+              )
           } else {
             val networkName = prefs[Keys.slotNetwork(id)]
             val network =
@@ -96,13 +98,14 @@ class AdPreferencesRepository(private val context: Context) {
             val adId = prefs[Keys.slotAdId(id)] ?: fallback.adId
             val tag = prefs[Keys.slotTag(id)] ?: fallback.tagOrUrl
             val diag = prefs[Keys.slotDiagnostic(id)] ?: fallback.useDiagnosticContainer
-            SavedSlotOverride(
-              network = network,
-              dimensionsLabel = dims?.takeIf { it.isNotBlank() },
-              adId = adId,
-              tagOrUrl = tag,
-              useDiagnosticContainer = diag,
-            )
+            id to
+              SavedSlotOverride(
+                network = network,
+                dimensionsLabel = dims?.takeIf { it.isNotBlank() },
+                adId = adId,
+                tagOrUrl = tag,
+                useDiagnosticContainer = diag,
+              )
           }
         }
 

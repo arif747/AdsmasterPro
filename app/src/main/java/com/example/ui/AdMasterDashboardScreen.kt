@@ -208,7 +208,7 @@ fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
           GradientLinearProgress(progress = uiState.progressFraction)
         }
 
-        // 8-Slot Adaptive Grid: AdMob spans 2 columns so banner width is >= 320dp
+        // 15-Slot Adaptive Grid: AdMob spans 2 columns so banner width is >= 320dp
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
           val columnCount = if (maxWidth >= 840.dp) 4 else 2
           val rows = remember(uiState.slots, columnCount) { buildSlotRows(uiState.slots, columnCount) }

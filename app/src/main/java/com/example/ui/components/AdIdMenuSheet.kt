@@ -169,7 +169,7 @@ fun AdIdMenuSheet(
         }
       }
 
-      // Per-Slot Manual Ad IDs (Slot 1..8)
+      // Per-Slot Manual Ad IDs (Slot 1..15)
       slots.forEach { slot ->
         val badgeColor =
           when (slot.network) {
