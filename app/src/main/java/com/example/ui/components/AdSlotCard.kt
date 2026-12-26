@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +76,9 @@ import com.example.ui.theme.GizokraijawHeader
 import com.example.ui.theme.HighPerfBadge
 import com.example.ui.theme.HighPerfBorder
 import com.example.ui.theme.HighPerfHeader
+import com.example.ui.theme.HilltopAdsBadge
+import com.example.ui.theme.HilltopAdsBorder
+import com.example.ui.theme.HilltopAdsHeader
 import com.example.ui.theme.InputSurface
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MintGreen
@@ -114,6 +118,8 @@ fun AdSlotCard(
         SlotVisualStyle(AdMobHeader, AdMobBorder, AdMobBadge, Icons.Filled.AdsClick)
       AdNetwork.HIGHPERF ->
         SlotVisualStyle(HighPerfHeader, HighPerfBorder, HighPerfBadge, Icons.Filled.Bolt)
+      AdNetwork.HILLTOPADS ->
+        SlotVisualStyle(HilltopAdsHeader, HilltopAdsBorder, HilltopAdsBadge, Icons.Filled.Public)
     }
 
   val cardHeight =
@@ -158,6 +164,7 @@ fun AdSlotCard(
                 AdNetwork.ADSENSE -> SkyBlue
                 AdNetwork.ADMOB -> MintGreen
                 AdNetwork.HIGHPERF -> AmberTimer
+                AdNetwork.HILLTOPADS -> HilltopAdsBadge
               },
             modifier = Modifier.size(14.dp),
           )
@@ -325,6 +332,7 @@ fun AdSlotCard(
             if (
               slot.useDiagnosticContainer ||
                 slot.network == AdNetwork.HIGHPERF ||
+                slot.network == AdNetwork.HILLTOPADS ||
                 slot.network == AdNetwork.ADMOB
             ) {
               Row(
@@ -701,6 +709,18 @@ private fun buildTagFromAdId(
       <script>(function(s){s.dataset.zone='$adId';s.src='https://gizokraijaw.net/vignette.min.js';})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
       <div id="gizokraijaw-slot-${slot.id}" data-zone-id="$adId" style="padding:12px;text-align:center;color:#9EA2C0;font-size:11px;">
         Gizokraijaw Test Zone: $adId
+      </div>
+      """.trimIndent()
+    }
+    AdNetwork.HILLTOPADS -> {
+      val dimsLabel = slot.dimensionsLabel?.takeIf { it.isNotBlank() } ?: "Banner"
+      """
+      <div id="hilltopads-slot-${slot.id}" data-zone-id="$adId" style="position:relative;width:100%;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#FFD180;font-size:11px;padding:12px;box-sizing:border-box;">
+        <div style="font-weight:700;margin-bottom:4px;letter-spacing:0.4px;">HilltopAds • $dimsLabel</div>
+        <div style="color:#E0E3F5;font-family:monospace;font-size:10px;margin-bottom:6px;">Zone: $adId</div>
+        <div style="color:#9EA2C0;font-size:10px;max-width:220px;line-height:1.35;">
+          Tap header slot untuk menempel script &lt;script&gt; atau Direct Link resmi dari dashboard HilltopAds.
+        </div>
       </div>
       """.trimIndent()
     }

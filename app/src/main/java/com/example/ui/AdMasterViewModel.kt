@@ -9,7 +9,10 @@ import com.example.model.AdNetwork
 import com.example.model.AdSlotConfig
 import com.example.model.DashboardUiState
 import com.example.model.LocationLookupState
+import com.example.model.MAX_SLOT_COUNT
+import com.example.model.MIN_SLOT_COUNT
 import com.example.model.SlotLoadState
+import com.example.model.defaultSlotForId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,10 +53,11 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
       val saved = repository.settingsFlow.first()
       _uiState.update { current ->
         val updatedSlots =
-          current.slots.map { slot ->
-            val override = saved.slotTags[slot.id]
+          (1..saved.slotCount).map { id ->
+            val baseSlot = current.slots.firstOrNull { it.id == id } ?: defaultSlotForId(id)
+            val override = saved.slotTags[id]
             if (override != null) {
-              slot.copy(
+              baseSlot.copy(
                 network = override.network,
                 dimensionsLabel = override.dimensionsLabel,
                 adId = override.adId,
@@ -68,7 +72,7 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
                   ),
               )
             } else {
-              slot
+              baseSlot
             }
           }
         current.copy(
@@ -79,6 +83,7 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
           adSensePublisherId = saved.adSensePublisherId,
           progressFraction = 0f,
           slots = updatedSlots,
+          slotCountInput = updatedSlots.size.toString(),
         )
       }
       if (saved.needsSchemaMigration) {
@@ -205,33 +210,94 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
-  fun onSaveSettings() {
-    val parsed = _uiState.value.intervalInput.toIntOrNull()?.coerceIn(5, 3600) ?: 15
-    elapsedMillis = 0L
-    _uiState.update {
-      it.copy(
-        intervalInput = parsed.toString(),
-        activeIntervalSeconds = parsed,
-        remainingSeconds = parsed,
-        progressFraction = 0f,
+  fun onSlotCountInputChanged(raw: String) {
+    val digitsOnly = raw.filter { it.isDigit() }.take(2)
+    _uiState.update { it.copy(slotCountInput = digitsOnly) }
+  }
+
+  fun onApplySlotCount(targetCount: Int? = null) {
+    val current = _uiState.value
+    val rawCount = targetCount ?: current.slotCountInput.toIntOrNull() ?: current.slots.size
+    val safeCount = rawCount.coerceIn(MIN_SLOT_COUNT, MAX_SLOT_COUNT)
+    val resizedSlots = resizeSlotList(current.slots, safeCount)
+    _uiState.update { state ->
+      state.copy(
+        slots = resizedSlots,
+        slotCountInput = safeCount.toString(),
+        statusMessage = "Jumlah slot diatur ke $safeCount slot",
       )
     }
     viewModelScope.launch {
       val state = _uiState.value
       repository.saveSettings(
-        intervalSeconds = parsed,
+        intervalSeconds = state.activeIntervalSeconds,
+        autoRefreshEnabled = state.autoRefreshEnabled,
+        adSensePublisherId = state.adSensePublisherId,
+        slots = state.slots,
+      )
+    }
+  }
+
+  fun onIncrementSlotCount() {
+    val next = (_uiState.value.slots.size + 1).coerceAtMost(MAX_SLOT_COUNT)
+    onApplySlotCount(next)
+  }
+
+  fun onDecrementSlotCount() {
+    val next = (_uiState.value.slots.size - 1).coerceAtLeast(MIN_SLOT_COUNT)
+    onApplySlotCount(next)
+  }
+
+  private fun resizeSlotList(existing: List<AdSlotConfig>, targetCount: Int): List<AdSlotConfig> {
+    val byId = existing.associateBy { it.id }
+    return (1..targetCount).map { id ->
+      byId[id] ?: defaultSlotForId(id)
+    }
+  }
+
+  fun onSaveSettings() {
+    val currentState = _uiState.value
+    val parsedInterval = currentState.intervalInput.toIntOrNull()?.coerceIn(5, 3600) ?: 15
+    val parsedSlotCount =
+      currentState.slotCountInput.toIntOrNull()?.coerceIn(MIN_SLOT_COUNT, MAX_SLOT_COUNT)
+        ?: currentState.slots.size
+    val resizedSlots = resizeSlotList(currentState.slots, parsedSlotCount)
+    elapsedMillis = 0L
+    _uiState.update {
+      it.copy(
+        intervalInput = parsedInterval.toString(),
+        activeIntervalSeconds = parsedInterval,
+        remainingSeconds = parsedInterval,
+        progressFraction = 0f,
+        slots = resizedSlots,
+        slotCountInput = parsedSlotCount.toString(),
+      )
+    }
+    viewModelScope.launch {
+      val state = _uiState.value
+      repository.saveSettings(
+        intervalSeconds = parsedInterval,
         autoRefreshEnabled = state.autoRefreshEnabled,
         adSensePublisherId = state.adSensePublisherId,
         slots = state.slots,
       )
       _uiState.update {
-        it.copy(statusMessage = "Pengaturan disimpan (Interval ${parsed}s)")
+        it.copy(
+          statusMessage =
+            "Pengaturan disimpan (Interval ${parsedInterval}s, ${parsedSlotCount} slot)"
+        )
       }
     }
   }
 
   fun onReloadNetwork(network: AdNetwork) {
     _uiState.update { state ->
+      val hasMatches = state.slots.any { it.network == network }
+      if (!hasMatches) {
+        return@update state.copy(
+          statusMessage = "Tidak ada slot ${network.displayName} aktif"
+        )
+      }
       val updated =
         state.slots.map { slot ->
           if (slot.network == network) {
@@ -313,6 +379,9 @@ class AdMasterViewModel(application: Application) : AndroidViewModel(application
                   AdNetwork.GIZOKRAIJAW ->
                     if (slot.adId.isNotBlank()) "Gizokraijaw (${slot.adId}) Loaded"
                     else "Gizokraijaw Loaded"
+                  AdNetwork.HILLTOPADS ->
+                    if (slot.adId.isNotBlank()) "HilltopAds (${slot.adId}) Loaded"
+                    else "HilltopAds Loaded"
                 }
               slot.copy(loadState = SlotLoadState.Loaded(detail))
             }

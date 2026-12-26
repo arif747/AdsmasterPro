@@ -54,6 +54,7 @@ import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.GizokraijawBadge
 import com.example.ui.theme.HighPerfBadge
+import com.example.ui.theme.HilltopAdsBadge
 import com.example.ui.theme.InputSurface
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.PanelBorder
@@ -118,7 +119,7 @@ fun AdIdMenuSheet(
       }
 
       Text(
-        text = stringResource(R.string.manual_ad_id_menu_subtitle),
+        text = "${stringResource(R.string.manual_ad_id_menu_subtitle)} (Total: ${slots.size} slot)",
         style = MaterialTheme.typography.bodySmall,
         color = TextSecondary,
       )
@@ -169,7 +170,7 @@ fun AdIdMenuSheet(
         }
       }
 
-      // Per-Slot Manual Ad IDs (Slot 1..15)
+      // Per-Slot Manual Ad IDs (Slot 1..N)
       slots.forEach { slot ->
         val badgeColor =
           when (slot.network) {
@@ -177,6 +178,7 @@ fun AdIdMenuSheet(
             AdNetwork.ADSENSE -> AdSenseBadge
             AdNetwork.ADMOB -> AdMobBadge
             AdNetwork.HIGHPERF -> HighPerfBadge
+            AdNetwork.HILLTOPADS -> HilltopAdsBadge
           }
         val placeholderText =
           when (slot.network) {
@@ -184,6 +186,7 @@ fun AdIdMenuSheet(
             AdNetwork.ADSENSE -> "AdSense Slot ID (mis. 1234567890)"
             AdNetwork.ADMOB -> "AdMob Unit ID (ca-app-pub-xxx/yyy)"
             AdNetwork.HIGHPERF -> "HighPerf Key / ID (mis. a1b2c3d4...)"
+            AdNetwork.HILLTOPADS -> "Zone ID / Script / Direct Link HilltopAds"
           }
         val currentValue = slotInputs[slot.id].orEmpty()
 

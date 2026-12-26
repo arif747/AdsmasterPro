@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,9 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material3.Icon
@@ -105,149 +106,164 @@ fun AdMasterDashboardScreen(viewModel: AdMasterViewModel) {
           .padding(innerPadding),
       contentAlignment = Alignment.TopCenter,
     ) {
-      Column(
-        modifier =
-          Modifier.fillMaxWidth()
-            .widthIn(max = 1080.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+      BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 1080.dp),
       ) {
-        // Brand Header
-        Column(
-          modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.RocketLaunch,
-              contentDescription = null,
-              tint = SkyBlue,
-              modifier = Modifier.size(28.dp),
-            )
-            Text(
-              text = stringResource(R.string.app_name),
-              style =
-                MaterialTheme.typography.headlineMedium.merge(
-                  TextStyle(brush = Brush.horizontalGradient(listOf(CyanBrand, SkyBlue)))
-                ),
-            )
-          }
-          Text(
-            text = stringResource(R.string.app_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-            textAlign = TextAlign.Center,
-          )
-          Text(
-            text = stringResource(R.string.design_credit),
-            style = MaterialTheme.typography.labelSmall,
-            color = CyanBrand.copy(alpha = 0.9f),
-            textAlign = TextAlign.Center,
-          )
-        }
+        val columnCount = if (maxWidth >= 840.dp) 4 else 2
+        val rows = remember(uiState.slots, columnCount) { buildSlotRows(uiState.slots, columnCount) }
 
-        // Status VPN & Lokasi Jaringan
-        VpnLocationCard(
-          vpnStatus = uiState.vpnStatus,
-          onOpenVpnSettings = {
-            try {
-              context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
-            } catch (_: ActivityNotFoundException) {
-              try {
-                context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-              } catch (_: ActivityNotFoundException) {
-                coroutineScope.launch {
-                  snackbarHostState.showSnackbar(vpnSettingsUnavailableText)
-                }
-              }
-            }
-          },
-          onRefreshLocation = { viewModel.refreshVpnAndLocation() },
-        )
-
-        // Panel Kontrol
-        ControlPanelCard(
-          state = uiState,
-          onIntervalChange = viewModel::onIntervalInputChanged,
-          onPresetClick = viewModel::onPresetSelected,
-          onToggleAutoRefresh = viewModel::onToggleAutoRefresh,
-          onSaveClick = viewModel::onSaveSettings,
-          onReloadNetwork = viewModel::onReloadNetwork,
-          onForceRefreshAll = viewModel::triggerForceRefreshAll,
-          onOpenAdIdMenu = viewModel::openAdIdMenu,
-        )
-
-        // Progress Auto Refresh Section
-        Column(
+        LazyColumn(
           modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = stringResource(R.string.progress_auto_refresh),
-              style = MaterialTheme.typography.bodyMedium,
-              color = TextSecondary,
-            )
-            Text(
-              text = "${uiState.progressPercent}%",
-              style = MaterialTheme.typography.bodyMedium,
-              fontFamily = JetBrainsMono,
-              color = TextPrimary,
-              fontWeight = FontWeight.Bold,
+          // Brand Header
+          item(key = "brand_header") {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.RocketLaunch,
+                  contentDescription = null,
+                  tint = SkyBlue,
+                  modifier = Modifier.size(28.dp),
+                )
+                Text(
+                  text = stringResource(R.string.app_name),
+                  style =
+                    MaterialTheme.typography.headlineMedium.merge(
+                      TextStyle(brush = Brush.horizontalGradient(listOf(CyanBrand, SkyBlue)))
+                    ),
+                )
+              }
+              Text(
+                text = "${uiState.slots.size}-Slot Multi-Network Advertising Platform",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+              )
+              Text(
+                text = stringResource(R.string.design_credit),
+                style = MaterialTheme.typography.labelSmall,
+                color = CyanBrand.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center,
+              )
+            }
+          }
+
+          // Status VPN & Lokasi Jaringan
+          item(key = "vpn_location_card") {
+            VpnLocationCard(
+              vpnStatus = uiState.vpnStatus,
+              onOpenVpnSettings = {
+                try {
+                  context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                  try {
+                    context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                  } catch (_: ActivityNotFoundException) {
+                    coroutineScope.launch {
+                      snackbarHostState.showSnackbar(vpnSettingsUnavailableText)
+                    }
+                  }
+                }
+              },
+              onRefreshLocation = { viewModel.refreshVpnAndLocation() },
             )
           }
-          GradientLinearProgress(progress = uiState.progressFraction)
-        }
 
-        // 15-Slot Adaptive Grid: AdMob spans 2 columns so banner width is >= 320dp
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-          val columnCount = if (maxWidth >= 840.dp) 4 else 2
-          val rows = remember(uiState.slots, columnCount) { buildSlotRows(uiState.slots, columnCount) }
+          // Panel Kontrol
+          item(key = "control_panel") {
+            ControlPanelCard(
+              state = uiState,
+              onIntervalChange = viewModel::onIntervalInputChanged,
+              onPresetClick = viewModel::onPresetSelected,
+              onToggleAutoRefresh = viewModel::onToggleAutoRefresh,
+              onSaveClick = viewModel::onSaveSettings,
+              onReloadNetwork = viewModel::onReloadNetwork,
+              onForceRefreshAll = viewModel::triggerForceRefreshAll,
+              onOpenAdIdMenu = viewModel::openAdIdMenu,
+              onSlotCountInputChange = viewModel::onSlotCountInputChanged,
+              onApplySlotCount = viewModel::onApplySlotCount,
+              onIncrementSlotCount = viewModel::onIncrementSlotCount,
+              onDecrementSlotCount = viewModel::onDecrementSlotCount,
+            )
+          }
 
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            rows.forEach { rowItems ->
-              val usedColumns = rowItems.sumOf { it.span }
+          // Progress Auto Refresh Section
+          item(key = "progress_bar") {
+            Column(
+              modifier = Modifier.fillMaxWidth(),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                rowItems.forEach { item ->
-                  AdSlotCard(
-                    slot = item.slot,
-                    adSensePublisherId = uiState.adSensePublisherId,
-                    isMobileAdsInitialized = uiState.isMobileAdsInitialized,
-                    onReloadSlot = viewModel::onReloadSlot,
-                    onEditSlot = viewModel::openSlotEditor,
-                    onLoadStarted = viewModel::onSlotLoadStarted,
-                    onLoadFinished = viewModel::onSlotLoadFinished,
-                    onLoadFailed = viewModel::onSlotLoadFailed,
-                    modifier = Modifier.weight(item.span.toFloat()),
-                  )
-                }
-                repeat(columnCount - usedColumns) {
-                  Spacer(modifier = Modifier.weight(1f))
-                }
+                Text(
+                  text = stringResource(R.string.progress_auto_refresh),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = TextSecondary,
+                )
+                Text(
+                  text = "${uiState.progressPercent}%",
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontFamily = JetBrainsMono,
+                  color = TextPrimary,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+              GradientLinearProgress(progress = uiState.progressFraction)
+            }
+          }
+
+          // Dynamic Multi-Network Slot Grid: AdMob spans 2 columns so banner width is >= 320dp
+          items(
+            items = rows,
+            key = { rowItems -> "row_" + rowItems.joinToString("_") { it.slot.id.toString() } },
+          ) { rowItems ->
+            val usedColumns = rowItems.sumOf { it.span }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              rowItems.forEach { item ->
+                AdSlotCard(
+                  slot = item.slot,
+                  adSensePublisherId = uiState.adSensePublisherId,
+                  isMobileAdsInitialized = uiState.isMobileAdsInitialized,
+                  onReloadSlot = viewModel::onReloadSlot,
+                  onEditSlot = viewModel::openSlotEditor,
+                  onLoadStarted = viewModel::onSlotLoadStarted,
+                  onLoadFinished = viewModel::onSlotLoadFinished,
+                  onLoadFailed = viewModel::onSlotLoadFailed,
+                  modifier = Modifier.weight(item.span.toFloat()),
+                )
+              }
+              repeat(columnCount - usedColumns) {
+                Spacer(modifier = Modifier.weight(1f))
               }
             }
           }
-        }
 
-        Text(
-          text = "${stringResource(R.string.app_name)} • ${stringResource(R.string.design_credit)}",
-          style = MaterialTheme.typography.bodySmall,
-          color = TextSecondary.copy(alpha = 0.7f),
-          textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
-        )
+          // Footer
+          item(key = "footer") {
+            Text(
+              text = "${stringResource(R.string.app_name)} • ${stringResource(R.string.design_credit)}",
+              style = MaterialTheme.typography.bodySmall,
+              color = TextSecondary.copy(alpha = 0.7f),
+              textAlign = TextAlign.Center,
+              modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+            )
+          }
+        }
       }
     }
 

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">AdMaster Pro</string>
-    <string name="app_subtitle">15-Slot Multi-Network Advertising Platform</string>
+    <string name="app_subtitle">17-Slot Multi-Network Advertising Platform</string>
     <string name="panel_control_title">Panel Kontrol</string>
     <string name="interval_auto_refresh">Interval Auto Refresh</string>
     <string name="unit_seconds">detik</string>
@@ -11,6 +11,11 @@
     <string name="reload_adsense">Reload AdSense</string>
     <string name="reload_highperf">Reload HighPerf</string>
     <string name="reload_admob">Reload AdMob</string>
+    <string name="reload_hilltopads">Reload HilltopAds</string>
+    <string name="slot_count_label">Jumlah Slot Custom</string>
+    <string name="apply_slot_count">Terapkan</string>
+    <string name="add_slot_desc">Tambah 1 slot</string>
+    <string name="remove_slot_desc">Kurangi 1 slot</string>
     <string name="force_refresh_all">Force Refresh All</string>
     <string name="progress_auto_refresh">Progress Auto Refresh</string>
     <string name="failed_to_load">Failed to Load</string>

@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -56,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AdNetwork
 import com.example.model.DashboardUiState
+import com.example.model.MAX_SLOT_COUNT
+import com.example.model.MIN_SLOT_COUNT
 import com.example.ui.theme.AmberTimer
 import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.EmeraldGreen
@@ -87,6 +93,10 @@ fun ControlPanelCard(
   onReloadNetwork: (AdNetwork) -> Unit,
   onForceRefreshAll: () -> Unit,
   onOpenAdIdMenu: () -> Unit,
+  onSlotCountInputChange: (String) -> Unit,
+  onApplySlotCount: (Int?) -> Unit,
+  onIncrementSlotCount: () -> Unit,
+  onDecrementSlotCount: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Surface(
@@ -203,6 +213,17 @@ fun ControlPanelCard(
         }
       }
 
+      // Custom Slot Count sub-card
+      SlotCountSubCard(
+        currentSlotCount = state.slots.size,
+        slotCountInput = state.slotCountInput,
+        onInputChange = onSlotCountInputChange,
+        onApplyClick = { onApplySlotCount(null) },
+        onPresetClick = { count -> onApplySlotCount(count) },
+        onIncrementClick = onIncrementSlotCount,
+        onDecrementClick = onDecrementSlotCount,
+      )
+
       // Action buttons flow row
       FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -237,6 +258,11 @@ fun ControlPanelCard(
           onClick = { onReloadNetwork(AdNetwork.HIGHPERF) },
           testTag = "reload_highperf_button",
         )
+        SlateActionButton(
+          label = stringResource(R.string.reload_hilltopads),
+          onClick = { onReloadNetwork(AdNetwork.HILLTOPADS) },
+          testTag = "reload_hilltopads_button",
+        )
       }
 
       // Centered Force Refresh All button
@@ -263,6 +289,11 @@ fun ControlPanelCard(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          StatusMetricItem(
+            label = "Slot:",
+            value = "${state.slots.size}",
+            valueColor = SkyBlue,
+          )
           StatusMetricItem(
             label = "Interval:",
             value = "${state.activeIntervalSeconds}s",
@@ -559,5 +590,188 @@ private fun StatusMetricItem(
       fontFamily = JetBrainsMono,
       fontWeight = FontWeight.Bold,
     )
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SlotCountSubCard(
+  currentSlotCount: Int,
+  slotCountInput: String,
+  onInputChange: (String) -> Unit,
+  onApplyClick: () -> Unit,
+  onPresetClick: (Int) -> Unit,
+  onIncrementClick: () -> Unit,
+  onDecrementClick: () -> Unit,
+) {
+  val presets = listOf(10, 17, 20, 30)
+  Surface(
+    modifier = Modifier.fillMaxWidth().testTag("slot_count_sub_card"),
+    shape = RoundedCornerShape(12.dp),
+    color = SubPanelSurface,
+    border = BorderStroke(1.dp, PanelBorder.copy(alpha = 0.7f)),
+  ) {
+    Column(
+      modifier = Modifier.padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.GridView,
+            contentDescription = null,
+            tint = AmberTimer,
+            modifier = Modifier.size(16.dp),
+          )
+          Text(
+            text = stringResource(R.string.slot_count_label),
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+        Text(
+          text = "$MIN_SLOT_COUNT–$MAX_SLOT_COUNT slot",
+          style = MaterialTheme.typography.labelSmall,
+          color = TextMuted,
+          fontFamily = JetBrainsMono,
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        // Decrement button (48.dp touch target)
+        Surface(
+          shape = CircleShape,
+          color = PillButtonSurface,
+          border = BorderStroke(1.dp, PillButtonBorder),
+        ) {
+          IconButton(
+            onClick = onDecrementClick,
+            enabled = currentSlotCount > MIN_SLOT_COUNT,
+            modifier = Modifier.size(48.dp).testTag("decrement_slot_count_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Remove,
+              contentDescription = stringResource(R.string.remove_slot_desc),
+              tint = if (currentSlotCount > MIN_SLOT_COUNT) TextPrimary else TextMuted,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
+
+        // Editable numeric slot count input
+        Box(
+          modifier =
+            Modifier.weight(1f)
+              .defaultMinSize(minHeight = 48.dp)
+              .clip(RoundedCornerShape(10.dp))
+              .background(InputSurface)
+              .border(1.dp, PanelBorder, RoundedCornerShape(10.dp))
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          BasicTextField(
+            value = slotCountInput,
+            onValueChange = onInputChange,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            cursorBrush = SolidColor(AmberTimer),
+            textStyle =
+              MaterialTheme.typography.titleSmall.copy(
+                color = TextPrimary,
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+              ),
+            modifier = Modifier.fillMaxWidth().testTag("slot_count_input_field"),
+          )
+        }
+
+        // Increment button (48.dp touch target)
+        Surface(
+          shape = CircleShape,
+          color = PillButtonSurface,
+          border = BorderStroke(1.dp, PillButtonBorder),
+        ) {
+          IconButton(
+            onClick = onIncrementClick,
+            enabled = currentSlotCount < MAX_SLOT_COUNT,
+            modifier = Modifier.size(48.dp).testTag("increment_slot_count_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Add,
+              contentDescription = stringResource(R.string.add_slot_desc),
+              tint = if (currentSlotCount < MAX_SLOT_COUNT) CyanBrand else TextMuted,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
+
+        // Apply button
+        Button(
+          onClick = onApplyClick,
+          modifier =
+            Modifier.defaultMinSize(minHeight = 48.dp).testTag("apply_slot_count_button"),
+          shape = CircleShape,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = EmeraldGreen,
+              contentColor = InputSurface,
+            ),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.apply_slot_count),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+
+      // Quick slot count preset chips
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        presets.forEach { count ->
+          val selected = currentSlotCount == count
+          Surface(
+            modifier =
+              Modifier.defaultMinSize(minWidth = 60.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .clickable { onPresetClick(count) }
+                .testTag("slot_preset_${count}_chip"),
+            shape = RoundedCornerShape(24.dp),
+            color = if (selected) AmberTimer else PillButtonSurface,
+            border =
+              if (selected) null else BorderStroke(1.dp, PillButtonBorder.copy(alpha = 0.7f)),
+          ) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = "$count slot",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) InputSurface else TextPrimary,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+          }
+        }
+      }
+    }
   }
 }

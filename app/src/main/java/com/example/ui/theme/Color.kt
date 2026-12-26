@@ -46,6 +46,10 @@ val AdMobBadge = Color(0xFF0F9D58)
 val AdMobHeader = Color(0xFF17332A)
 val AdMobBorder = Color(0xFF236B50)
 
+val HilltopAdsBadge = Color(0xFFFF8F00)
+val HilltopAdsHeader = Color(0xFF3A2814)
+val HilltopAdsBorder = Color(0xFF8C5515)
+
 // Action Button Gradients
 val SaveGradientStart = Color(0xFF00E676)
 val SaveGradientEnd = Color(0xFF0099FF)

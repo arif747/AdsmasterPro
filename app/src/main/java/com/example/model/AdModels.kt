@@ -5,7 +5,12 @@ enum class AdNetwork(val badgeLabel: String, val displayName: String) {
   ADSENSE("ADSENSE", "AdSense"),
   ADMOB("ADMOB", "AdMob"),
   HIGHPERF("HIGHPERF", "HighPerf"),
+  HILLTOPADS("HILLTOPADS", "HilltopAds"),
 }
+
+const val MIN_SLOT_COUNT = 1
+const val MAX_SLOT_COUNT = 50
+const val DEFAULT_SLOT_COUNT = 17
 
 sealed interface SlotLoadState {
   data object Idle : SlotLoadState
@@ -64,6 +69,7 @@ data class DashboardUiState(
   val totalRefreshes: Int = 0,
   val isMobileAdsInitialized: Boolean = false,
   val vpnStatus: VpnStatusUiState = VpnStatusUiState(),
+  val slotCountInput: String = DEFAULT_SLOT_COUNT.toString(),
 ) {
   val progressPercent: Int
     get() = (progressFraction.coerceIn(0f, 1f) * 100f).toInt()
@@ -183,4 +189,70 @@ fun defaultAdSlots(): List<AdSlotConfig> =
       useDiagnosticContainer = true,
       loadState = SlotLoadState.Loading,
     ),
+    AdSlotConfig(
+      id = 16,
+      network = AdNetwork.HILLTOPADS,
+      dimensionsLabel = "300x250",
+      adId = "hilltop_zone_16",
+      useDiagnosticContainer = true,
+      loadState = SlotLoadState.Loading,
+    ),
+    AdSlotConfig(
+      id = 17,
+      network = AdNetwork.HILLTOPADS,
+      dimensionsLabel = "Banner",
+      adId = "hilltop_zone_17",
+      useDiagnosticContainer = true,
+      loadState = SlotLoadState.Loading,
+    ),
   )
+
+fun defaultSlotForId(id: Int): AdSlotConfig {
+  defaultAdSlots().firstOrNull { it.id == id }?.let { return it }
+  val suffix = id.toString().padStart(3, '0')
+  return when ((id - 1) % AdNetwork.entries.size) {
+    0 ->
+      AdSlotConfig(
+        id = id,
+        network = AdNetwork.GIZOKRAIJAW,
+        dimensionsLabel = "Banner",
+        adId = "8842$id",
+        loadState = SlotLoadState.Loading,
+      )
+    1 ->
+      AdSlotConfig(
+        id = id,
+        network = AdNetwork.ADSENSE,
+        dimensionsLabel = "Auto",
+        adId = "1234567$suffix",
+        loadState = SlotLoadState.Loading,
+      )
+    2 ->
+      AdSlotConfig(
+        id = id,
+        network = AdNetwork.ADMOB,
+        dimensionsLabel = "Adaptive",
+        adId = "ca-app-pub-3940256099942544/6300978111",
+        useDiagnosticContainer = false,
+        loadState = SlotLoadState.Loading,
+      )
+    3 ->
+      AdSlotConfig(
+        id = id,
+        network = AdNetwork.HIGHPERF,
+        dimensionsLabel = "300x250",
+        adId = "testkey300x250slot$suffix",
+        useDiagnosticContainer = true,
+        loadState = SlotLoadState.Loading,
+      )
+    else ->
+      AdSlotConfig(
+        id = id,
+        network = AdNetwork.HILLTOPADS,
+        dimensionsLabel = "300x250",
+        adId = "hilltop_zone_$id",
+        useDiagnosticContainer = true,
+        loadState = SlotLoadState.Loading,
+      )
+  }
+}

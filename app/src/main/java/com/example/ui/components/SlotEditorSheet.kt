@@ -51,6 +51,7 @@ import com.example.ui.theme.CyanBrand
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.GizokraijawBadge
 import com.example.ui.theme.HighPerfBadge
+import com.example.ui.theme.HilltopAdsBadge
 import com.example.ui.theme.InputSurface
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.PanelBorder
@@ -115,6 +116,7 @@ fun SlotEditorSheet(
               AdNetwork.ADSENSE -> AdSenseBadge
               AdNetwork.ADMOB -> AdMobBadge
               AdNetwork.HIGHPERF -> HighPerfBadge
+              AdNetwork.HILLTOPADS -> HilltopAdsBadge
             }
           Surface(
             modifier =
@@ -145,14 +147,20 @@ fun SlotEditorSheet(
         onValueChange = { adId = it },
         label = {
           Text(
-            if (selectedNetwork == AdNetwork.ADMOB) "AdMob Ad Unit ID"
-            else "ID Iklan Manual (Zone / Slot / Key ID)"
+            when (selectedNetwork) {
+              AdNetwork.ADMOB -> "AdMob Ad Unit ID"
+              AdNetwork.HILLTOPADS -> "HilltopAds Zone ID / Direct Link"
+              else -> "ID Iklan Manual (Zone / Slot / Key ID)"
+            }
           )
         },
         placeholder = {
           Text(
-            if (selectedNetwork == AdNetwork.ADMOB) "ca-app-pub-3940256099942544/6300978111"
-            else "mis. 1234567890 atau zone_id"
+            when (selectedNetwork) {
+              AdNetwork.ADMOB -> "ca-app-pub-3940256099942544/6300978111"
+              AdNetwork.HILLTOPADS -> "mis. hilltop_zone_16 atau URL direct link"
+              else -> "mis. 1234567890 atau zone_id"
+            }
           )
         },
         singleLine = true,
